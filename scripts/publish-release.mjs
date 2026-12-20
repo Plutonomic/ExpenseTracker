@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
-// Publish android release builds (APK + AAB) to the binaries-only releases repo.
+// Publish the signed release APK to the binaries-only releases repo.
 // Usage: npm run release:publish -- "notes markdown"   (needs GH_TOKEN, see docs/RELEASE.md)
 import { execSync } from 'node:child_process';
 const T = process.env.GH_TOKEN ?? execSync('git credential fill', { input: 'protocol=https\nhost=github.com\npath=Plutonomic/ExpenseTracker.git\nusername=Plutonomic\n\n' }).toString().match(/^password=(.*)$/m)?.[1];
 if (!T) throw new Error('No GitHub token');
 const V = JSON.parse(readFileSync('package.json', 'utf8')).version;
-const files = { [`ExpenseTracker-${V}.apk`]: 'android/app/build/outputs/apk/release/app-release.apk', [`ExpenseTracker-${V}.aab`]: 'android/app/build/outputs/bundle/release/app-release.aab' };
+const files = { [`ExpenseTracker-${V}.apk`]: 'android/app/build/outputs/apk/release/app-release.apk' };
 const H = { Authorization: `Bearer ${T}`, Accept: 'application/vnd.github+json', 'User-Agent': 'release-script' };
 const api = async (m, p, b) => {
   const r = await fetch(`https://api.github.com${p}`, { method: m, headers: { ...H, 'Content-Type': 'application/json' }, body: b && JSON.stringify(b) });
@@ -16,7 +16,7 @@ const api = async (m, p, b) => {
 const REPO = 'Plutonomic/ExpenseTracker-releases';
 let exists = (await fetch(`https://api.github.com/repos/${REPO}`, { headers: H })).ok;
 if (!exists) {
-  await api('POST', '/user/repos', { name: 'ExpenseTracker-releases', description: 'Expense Tracker for Android: app downloads (APK and app bundle)', private: false, has_issues: false, has_wiki: false, has_projects: false, auto_init: false });
+  await api('POST', '/user/repos', { name: 'ExpenseTracker-releases', description: 'Expense Tracker for Android: app downloads (APK)', private: false, has_issues: false, has_wiki: false, has_projects: false, auto_init: false });
   console.log('created repo');
 }
 // README so the repo's default branch exists (releases need a commit to tag)
@@ -30,10 +30,6 @@ Android asks once to allow installs from your browser.
 Your data stays on your phone. Updates install over the old version and keep it.
 The app can check for updates itself: **Settings → App updates**.
 
-| File | Use |
-|---|---|
-| \`ExpenseTracker-x.y.z.apk\` | Install directly on a phone |
-| \`ExpenseTracker-x.y.z.aab\` | Android App Bundle (for Play Console) |
 `;
 const cur = await fetch(`https://api.github.com/repos/${REPO}/contents/README.md`, { headers: H }).then(r => r.ok ? r.json() : null);
 await api('PUT', `/repos/${REPO}/contents/README.md`, { message: 'README', content: Buffer.from(readme).toString('base64'), ...(cur ? { sha: cur.sha } : {}) });
