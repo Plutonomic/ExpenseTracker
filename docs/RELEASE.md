@@ -20,7 +20,7 @@ The app checks that repo for updates (Settings → App updates).
 2. `npm test && npm run e2e`
 3. `npm run apk:release` (builds the signed APK; an AAB bundle is also built locally for a future Play Store listing, but not published)
 4. `npm run release:publish -- "## What's new\n- ..."`
-   Creates tag `vX.Y.Z` in the releases repo and uploads `ExpenseTracker-X.Y.Z.apk`.
+   Creates tag `vX.Y.Z` with `ExpenseTracker-X.Y.Z.apk` in both the releases repo (which the app checks) and this repo (push the branch first).
    Uses the Plutonomic GitHub sign-in saved in git (or `GH_TOKEN`).
 5. Phones running the app see a "Version X.Y.Z is available" banner at their next check.
 

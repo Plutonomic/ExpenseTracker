@@ -43,3 +43,15 @@ for (const [name, path] of Object.entries(files)) {
   console.log('uploaded', name, data.length);
 }
 console.log(rel.html_url);
+
+// Same release on the main (source) repo, tagged on the current branch.
+{
+  const MAIN = 'Plutonomic/ExpenseTracker';
+  const branch = execSync('git rev-parse --abbrev-ref HEAD').toString().trim();
+  const mrel = await api('POST', `/repos/${MAIN}/releases`, { tag_name: `v${V}`, target_commitish: branch, name: `Expense Tracker ${V}`, body: notes, make_latest: 'true' });
+  for (const [name, path] of Object.entries(files)) {
+    const r = await fetch(`https://uploads.github.com/repos/${MAIN}/releases/${mrel.id}/assets?name=${name}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/vnd.android.package-archive' }, body: readFileSync(path) });
+    if (!r.ok) throw new Error(`upload ${name} to ${MAIN}: ${r.status} ${await r.text()}`);
+  }
+  console.log(mrel.html_url);
+}
