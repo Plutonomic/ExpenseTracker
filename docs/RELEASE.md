@@ -11,11 +11,18 @@ same key. Lose the key and you must uninstall (losing app data unless you export
 Without `keystore.properties` the release build still runs, but produces an unsigned APK.
 
 ## Each release
+Source code stays in this repo. Users only get binaries, from the public
+**Plutonomic/ExpenseTracker-releases** repo, which holds nothing but release files.
+The app checks that repo for updates (Settings → App updates).
+
 1. Bump `version` in `package.json` (`1.2.3` becomes versionCode 10203 automatically).
+   Every update must have a higher version, or phones will refuse to install it over the old one.
 2. `npm test && npm run e2e`
-3. `npm run apk:release`
-4. Install `android/app/build/outputs/apk/release/app-release.apk` on the phone
-   (copy it over and open it, allowing "install unknown apps" once).
+3. `npm run apk:release` (builds the APK and the AAB bundle)
+4. `npm run release:publish -- "## What's new\n- ..."`
+   Creates tag `vX.Y.Z` in the releases repo and uploads `ExpenseTracker-X.Y.Z.apk` and `.aab`.
+   Uses the Plutonomic GitHub sign-in saved in git (or `GH_TOKEN`).
+5. Phones running the app see a "Version X.Y.Z is available" banner at their next check.
 
 Before a big update, export a backup from the app (More → Export) just in case.
 
