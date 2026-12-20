@@ -1,41 +1,102 @@
 /** ISO calendar date, `YYYY-MM-DD` (local, no time zone). */
 export type ISODate = string;
-/** Money in integer paise (₹1 = 100) — never floats. */
+/** Money in integer paise (₹1 = 100). Never floats. */
 export type Paise = number;
 
 export type CategoryType = 'Essential' | 'Non-Essential' | 'Investment';
-export type ListKind = 'paymentMethod' | 'account' | 'incomeSource';
+export type CategoryScope = 'personal' | 'business';
+export type ListKind = 'paymentMethod' | 'incomeSource';
 
-interface Stamped {
+// ------------------------------------------------------------ owners & accounts
+
+export type OwnerKind = 'personal' | 'family' | 'business' | 'shared' | 'other';
+
+/** Who the money belongs to, independent of which account holds it. */
+export interface Owner {
+  id: string;
+  name: string;
+  kind: OwnerKind;
+  color: string;
+  order: number;
+  archived: boolean;
+}
+
+export type AccountType = 'savings' | 'current' | 'cash' | 'credit_card' | 'wallet' | 'other';
+
+export interface CardInfo {
+  limit: Paise;
+  /** Day of month the statement is generated (1–28). */
+  statementDay: number;
+  /** Days after the statement date that payment is due. */
+  dueDays: number;
+}
+
+export interface Account {
+  id: string;
+  name: string;
+  institution: string;
+  type: AccountType;
+  /** Person/entity whose name the account is in. Not the money owner. */
+  holderOwnerId: string;
+  /** Owner pre-selected when entering a transaction on this account. */
+  defaultOwnerId: string;
+  status: 'active' | 'archived';
+  description: string;
+  order: number;
+  card?: CardInfo;
+}
+
+// ------------------------------------------------------------ ledger
+
+export type TxnType =
+  | 'income' | 'expense' | 'transfer' | 'refund' | 'reallocation' | 'adjustment' | 'opening';
+
+interface Common {
+  date: ISODate;
+  description: string;
+  notes: string;
+  paymentMethod?: string;
+  /** Bank/UPI reference; unique when present. */
+  reference?: string;
+}
+
+/** What the user enters. Legs (the money movements) are derived from it. */
+export type TxnInput =
+  | (Common & { type: 'income'; accountId: string; ownerId: string; amount: Paise; source: string; category?: string })
+  | (Common & { type: 'expense'; accountId: string; ownerId: string; amount: Paise; category: string; receiptPath?: string })
+  | (Common & { type: 'transfer'; fromAccountId: string; toAccountId: string; ownerId: string; amount: Paise })
+  | (Common & { type: 'refund'; refundOf: string; amount: Paise; accountId?: string })
+  | (Common & { type: 'reallocation'; accountId: string; fromOwnerId: string; toOwnerId: string; amount: Paise; isLoan: boolean })
+  /** Signed amount: + adds money, − removes it. */
+  | (Common & { type: 'adjustment'; accountId: string; ownerId: string; amount: Paise })
+  | (Common & { type: 'opening'; accountId: string; ownerId: string; amount: Paise });
+
+export type Txn = TxnInput & {
   id: string;
   createdAt: number;
   updatedAt: number;
+  /** Refunds: resolved from the original expense at save time. */
+  accountId?: string;
+  ownerId?: string;
+  category?: string;
+};
+
+/** One money movement in one (account, owner) bucket. + in, − out. */
+export interface Leg {
+  id: string;
+  txId: string;
+  accountId: string;
+  ownerId: string;
+  amount: Paise;
+  date: ISODate;
 }
 
-export interface Expense extends Stamped {
-  date: ISODate;
-  description: string;
-  category: string;
-  paymentMethod: string;
-  amount: Paise;
-  account: string;
-  notes: string;
-  receiptPath?: string;
-  recurringId?: string;
-}
-
-export interface Income extends Stamped {
-  date: ISODate;
-  source: string;
-  description: string;
-  amount: Paise;
-  account: string;
-  notes: string;
-}
+// ------------------------------------------------------------ other stores
 
 export interface Category {
   name: string;
   type: CategoryType;
+  scope: CategoryScope;
   color: string;
   order: number;
   archived: boolean;
@@ -49,8 +110,22 @@ export interface ListItem {
 }
 
 export interface Budget {
+  ownerId: string;
   category: string;
   monthly: Paise;
+}
+
+export interface Reconciliation {
+  id: string;
+  accountId: string;
+  date: ISODate;
+  actual: Paise;
+  computed: Paise;
+  /** actual − computed */
+  diff: Paise;
+  note: string;
+  createdAt: number;
+  resolvedByTxId?: string;
 }
 
 export interface Settings {
@@ -60,6 +135,3 @@ export interface Settings {
   lockEnabled: boolean;
   lastBackupAt: number | null;
 }
-
-export type NewExpense = Omit<Expense, keyof Stamped> & { id?: string };
-export type NewIncome = Omit<Income, keyof Stamped> & { id?: string };

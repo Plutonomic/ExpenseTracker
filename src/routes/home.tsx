@@ -7,8 +7,8 @@ export function Home() {
   useEffect(() => {
     getRepo()
       .then(async repo => {
-        const [entries, cats] = await Promise.all([repo.expenses.count(), repo.categories.list()]);
-        setStatus(`${entries} expenses · ${cats.length} categories`);
+        const [entries, cats] = await Promise.all([repo.txns.count(), repo.categories.list()]);
+        setStatus(`${entries} transactions · ${cats.length} categories`);
       })
       .catch(err => setStatus(`Database error: ${err.message ?? err}`));
   }, []);

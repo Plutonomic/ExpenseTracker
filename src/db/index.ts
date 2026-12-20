@@ -2,7 +2,8 @@ import { getDB } from './schema';
 import { createRepo, type Repo } from './repo';
 
 export * from './types';
-export { ValidationError, type Repo, type DateRange } from './repo';
+export { OWNER } from './seed';
+export { ValidationError, type Repo, type DateRange, type TxnFilter, type CardStatus, type Summary } from './repo';
 
 let repo: Promise<Repo> | null = null;
 

@@ -1,6 +1,6 @@
 # Plan: Multi-account & money-ownership management
 
-Status: **proposed**, not implemented. It extends [PLAN.md](PLAN.md).
+Status: Phase 1b (data layer) **implemented**; UI follows in Phase 2. It extends [PLAN.md](PLAN.md).
 
 ## 1. Current state (analysis)
 
@@ -162,7 +162,7 @@ same tabs back for restore.
 |---|---|---|
 | 0 | ✅ Scaffold | |
 | 1 | ✅ Data layer v1 | |
-| **1b** | **Ledger v2** | owners, accounts, transactions + legs, posting rules, balances, credit card maths, reconciliation records, v1→v2 migration. All tests first |
+| **1b** | ✅ **Ledger v2** | owners, accounts, transactions + legs, posting rules, balances, credit card maths, reconciliation records, v1→v2 migration. All tests first |
 | 2 | Core UI | add-transaction (all types), transaction list + filters, accounts list/detail, owners & categories management |
 | 3 | Excel | import of the old workbook into the ledger, export with new tabs |
 | 4 | Analytics | Money Overview, owner/account reports, budgets per owner, business dashboard |
