@@ -1,0 +1,10 @@
+:root {
+  color-scheme: dark light;
+  --bg: #0f1115; --fg: #e8eaed; --muted: #9aa0a6; --accent: #4f8cff;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+@media (prefers-color-scheme: light) { :root { --bg: #f7f8fa; --fg: #1b1d21; --muted: #5f6368; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); }
+.shell { padding: max(16px, env(safe-area-inset-top)) 16px 16px; }
+.muted { color: var(--muted); }
