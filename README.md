@@ -1,6 +1,6 @@
 # Expense Tracker
 
-Personal, lightweight Android expense tracker (Preact + Capacitor) that syncs
+Personal, lightweight Android expense tracker (Preact + Capacitor) that works offline
 and exports to Excel. Data is stored on-device (IndexedDB). See [docs/PLAN.md](docs/PLAN.md).
 
 ## Develop
