@@ -44,6 +44,22 @@ export interface CardStatus {
   dueDate: ISODate;
 }
 
+export type BudgetLevel = 'within' | 'near' | 'over';
+
+/** Within until the near-limit share, near up to 100%, over above it. */
+export const budgetLevel = (pct: number, nearPct: number): BudgetLevel =>
+  pct > 1 ? 'over' : pct >= nearPct ? 'near' : 'within';
+
+export interface BudgetRow {
+  category: string; budget: Paise; spent: Paise; remaining: Paise; pct: number; status: BudgetLevel;
+}
+export interface BudgetReport {
+  month: string;
+  rows: BudgetRow[];
+  unbudgeted: { category: string; spent: Paise }[];
+  total: { budget: Paise; spent: Paise };
+}
+
 export interface Summary {
   income: Paise;
   expense: Paise;
@@ -467,6 +483,55 @@ export function createRepo(db: DB) {
           const [a, b] = k.split('|');
           return v > 0 ? { from: a, to: b, amount: v } : { from: b, to: a, amount: -v };
         });
+    },
+
+    /**
+     * Budget vs actual for one owner and month (`YYYY-MM`). Also lists
+     * categories with spending but no budget. Status uses the near-limit setting.
+     */
+    async budgetStatus(ownerId: string, month: string): Promise<BudgetReport> {
+      const [{ byCategory }, list, s] = await Promise.all([
+        reports.summary({ from: `${month}-01`, to: `${month}-31`, ownerId }),
+        budgets.list(ownerId),
+        settings.get(),
+      ]);
+      const rows: BudgetRow[] = list.map(b => {
+        const spent = byCategory[b.category] ?? 0;
+        const pct = b.monthly ? spent / b.monthly : 0;
+        return {
+          category: b.category, budget: b.monthly, spent, remaining: b.monthly - spent, pct,
+          status: budgetLevel(pct, s.nearLimitPct),
+        };
+      }).sort((a, b) => b.pct - a.pct);
+      const budgeted = new Set(list.map(b => b.category));
+      const unbudgeted = Object.entries(byCategory)
+        .filter(([c, v]) => !budgeted.has(c) && v > 0)
+        .map(([category, spent]) => ({ category, spent }))
+        .sort((a, b) => b.spent - a.spent);
+      const total = rows.reduce((acc, r) => ({ budget: acc.budget + r.budget, spent: acc.spent + r.spent }), { budget: 0, spent: 0 });
+      return { month, rows, unbudgeted, total };
+    },
+
+    /** Spending split by category type (Essential / Non-Essential / Investment). */
+    async typeSplit(f: DateRange & { ownerId?: string } = {}) {
+      const [{ byCategory }, cats] = await Promise.all([reports.summary(f), db.getAll('categories')]);
+      const type = new Map(cats.map(c => [c.name, c.type]));
+      const out: Record<CategoryType, Paise> = { Essential: 0, 'Non-Essential': 0, Investment: 0 };
+      for (const [c, v] of Object.entries(byCategory)) out[type.get(c) ?? 'Non-Essential'] += v;
+      return out;
+    },
+
+    /** The last `n` months ending with `month`, including empty months (for charts). */
+    async lastMonths(n: number, month: string, ownerId?: string) {
+      const months: string[] = [];
+      const [y, m] = month.split('-').map(Number);
+      for (let i = n - 1; i >= 0; i--) {
+        const d = new Date(y, m - 1 - i, 1);
+        months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+      }
+      const data = await reports.monthly({ from: `${months[0]}-01`, to: `${month}-31`, ownerId });
+      const by = new Map(data.map(r => [r.month, r]));
+      return months.map(mm => by.get(mm) ?? { month: mm, income: 0, expense: 0, net: 0 });
     },
   };
 

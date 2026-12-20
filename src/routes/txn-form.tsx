@@ -7,6 +7,7 @@ import {
 } from '../state';
 import { formatINR, fromPaise, toPaise } from '../lib/money';
 import { TXN_LABEL, todayISO } from '../lib/format';
+import { checkBudgetAlert, notifyNow } from '../lib/alerts';
 import { Chips, Field, Header, Select, val, type ChipOption } from '../ui/components';
 
 /** Flat form state covering every transaction type. */
@@ -128,6 +129,7 @@ export function TxnForm() {
       if (acc) Object.assign(next, { accountId: acc.id, ownerId: acc.defaultOwnerId });
       if (query.owner) Object.assign(next, { ownerId: query.owner, ownerTouched: true });
       if (query.to) next.toAccountId = query.to;
+      if (query.method) next.paymentMethod = query.method;
       if (query.cardBill) {
         Object.assign(next, { type: 'transfer', cardBill: true });
         next.accountId = activeAccounts().find(a => a.type === 'savings' || a.type === 'current')?.id ?? next.accountId;
@@ -206,6 +208,10 @@ export function TxnForm() {
         toast('Updated');
       }
       await changed();
+      if (input.type === 'expense') {
+        const alert = await checkBudgetAlert(repo, input.ownerId, input.category, input.date);
+        if (alert && !(await notifyNow(alert.title, alert.body))) toast(`${alert.title}. ${alert.body}`);
+      }
       history.back();
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e));

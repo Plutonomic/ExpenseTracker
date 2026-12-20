@@ -134,4 +134,8 @@ export interface Settings {
   theme: 'system' | 'dark' | 'light';
   lockEnabled: boolean;
   lastBackupAt: number | null;
+  /** Budget alerts already shown: "owner|category|YYYY-MM|level". */
+  budgetAlerts: string[];
+  /** Notify before credit card due dates. */
+  cardReminders: boolean;
 }

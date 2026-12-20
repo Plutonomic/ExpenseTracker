@@ -13,6 +13,9 @@ export function Home() {
   const bizToday = useData(r => r.reports.summary({ from: today, to: today, ownerId: OWNER.business }), [today]);
   const loans = useData(r => r.reports.loans());
   const recent = useData(r => r.txns.list({ from: monthStart(today) }).then(l => l.slice(0, 5)), [today]);
+  const budgetAlerts = useData(r => r.reports.budgetStatus(OWNER.me, today.slice(0, 7)).then(b => ({
+    over: b.rows.filter(x => x.status === 'over').length, near: b.rows.filter(x => x.status === 'near').length,
+  })), [today]);
   const backup = useData(async r => {
     const [count, s] = await Promise.all([r.txns.count(), r.settings.get()]);
     const days = s.lastBackupAt ? Math.floor((Date.now() - s.lastBackupAt) / 86_400_000) : null;
@@ -50,6 +53,20 @@ export function Home() {
           <div><span class="muted small">Card due</span><Money value={cardOut} class={cardOut > 0 ? 'neg' : ''} /></div>
         </div>
       </Card>
+
+      <div class="shortcuts">
+        <a class="btn" href="/insights"><span aria-hidden="true">▥</span>Insights</a>
+        <a class="btn" href="/budgets"><span aria-hidden="true">◔</span>Budgets</a>
+        <a class="btn" href="/business"><span aria-hidden="true">⌂</span>Business</a>
+      </div>
+
+      {budgetAlerts && (budgetAlerts.over > 0 || budgetAlerts.near > 0) && (
+        <a class="note" href="/budgets">
+          {budgetAlerts.over > 0 && <>✕ {budgetAlerts.over} over budget </>}
+          {budgetAlerts.near > 0 && <>! {budgetAlerts.near} near the limit </>}
+          this month →
+        </a>
+      )}
 
       <h3 class="day">Accounts</h3>
       <div class="card list">

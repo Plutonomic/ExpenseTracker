@@ -58,3 +58,24 @@ export function direction(t: Txn): 'in' | 'out' | 'neutral' {
 }
 
 export const isLiability = (a?: Account) => a?.type === 'credit_card';
+
+/** Move a `YYYY-MM` month by `delta` months. */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+const monthFmt = new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric' });
+const monthShort = new Intl.DateTimeFormat('en-IN', { month: 'short' });
+/** "Dec 2026" */
+export const monthLabel = (month: string) => monthFmt.format(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1));
+/** "Dec" */
+export const monthShortLabel = (month: string) => monthShort.format(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1));
+
+/** ISO date `days` after `date` (negative goes back). */
+export function addDaysISO(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const x = new Date(y, m - 1, d + days);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+}

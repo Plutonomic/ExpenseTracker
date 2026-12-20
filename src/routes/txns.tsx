@@ -11,8 +11,9 @@ export function Txns() {
   const [f, setF] = useState<TxnFilter>(() => ({
     ...(query.account ? { accountId: query.account } : {}),
     ...(query.owner ? { ownerId: query.owner } : {}),
+    ...(query.category ? { category: query.category } : {}),
   }));
-  const [open, setOpen] = useState(!!(query.account || query.owner));
+  const [open, setOpen] = useState(!!(query.account || query.owner || query.category));
   const set = (p: Partial<TxnFilter>) => setF(cur => {
     const next = { ...cur, ...p } as Record<string, unknown>;
     for (const k of Object.keys(next)) if (next[k] === '' || next[k] === undefined) delete next[k];

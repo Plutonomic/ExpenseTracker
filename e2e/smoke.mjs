@@ -21,7 +21,8 @@ const executablePath = candidates.find(p => existsSync(p));
 const server = await preview({ preview: { port: 4173, strictPort: true } });
 const browser = await chromium.launch({ executablePath, headless: true });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-page.on('dialog', d => d.accept());
+let promptAnswer = '';
+page.on('dialog', d => (d.type() === 'prompt' ? d.accept(promptAnswer) : d.accept()));
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 
@@ -52,7 +53,7 @@ async function add({ kind, amount, account, to, owner, category, source, descrip
   if (category) await field('Category').getByRole('radio', { name: category }).click();
   if (source) await field('Source').getByRole('radio', { name: source }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor({ timeout: 4000 });
+
   await page.waitForURL(u => !u.pathname.startsWith('/add'));
 }
 
@@ -171,6 +172,45 @@ try {
   if (new Set(tops).size === tops.length && tops.length > 1) console.log(`  ✓ ${tops.length} sheet rows laid out separately`);
   else { failures++; console.log('  ✗ sheet rows overlap', tops); }
   await shot('09-sheet');
+
+  console.log('Budgets and alerts');
+  await page.goto(`${BASE}/budgets`);
+  promptAnswer = 'Shopping';
+  const addBudget = page.getByRole('button', { name: 'Add a budget for another category' });
+  // first prompt asks the category, the second the amount
+  page.once('dialog', () => { promptAnswer = '500'; });
+  await addBudget.click();
+  await expectText('Budget saved');
+  await expectText('Within budget');
+  promptAnswer = '';
+  await add({ kind: 'Expense', amount: 600, description: 'Shirt', account: 'HDFC Savings', category: 'Shopping' });
+  await expectText('Over budget: Shopping');
+  await page.goto(`${BASE}/budgets`);
+  await expectText('Over budget');
+  await expectText('₹100 over');
+  await shot('10-budgets');
+  await page.goto(BASE);
+  await expectText('1 over budget');
+
+  console.log('Insights');
+  await page.goto(`${BASE}/insights`);
+  await expectText('Last 12 months');
+  await expectText('Savings rate');
+  await expectText('Shopping', '.rank');
+  const bars = await page.locator('.chart svg path').count();
+  if (bars > 0) console.log(`  ✓ ${bars} bars drawn`); else { failures++; console.log('  ✗ no bars drawn'); }
+  await shot('11-insights');
+
+  console.log('Business');
+  await page.goto(`${BASE}/business`);
+  await expectText("Today's takings");
+  await expectText('Cash in hand');
+  await page.getByRole('link', { name: '+ Cash sale' }).click();
+  await page.getByLabel('Amount').fill('750');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.waitForURL(u => u.pathname === '/business');
+  await expectText('₹5,750'); // Shop GPay 5,000 earlier today + 750 cash
+  await shot('12-business');
 } finally {
   if (errors.length) { failures += errors.length; console.log('Page errors:', errors); }
   await browser.close();

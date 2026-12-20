@@ -56,6 +56,8 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   lockEnabled: false,
   lastBackupAt: null,
+  budgetAlerts: [],
+  cardReminders: true,
 };
 
 const PALETTE = [

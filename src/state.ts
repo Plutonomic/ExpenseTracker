@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { getRepo, type Repo } from './db';
+import { scheduleCardReminders } from './lib/alerts';
 import type { Account, Category, ListItem, Owner } from './db';
 
 /** Reference data used across screens. Reloaded after any change. */
@@ -22,6 +23,7 @@ export async function init() {
     repo = await getRepo();
     await reloadRefs();
     ready.value = true;
+    void scheduleCardReminders(repo).catch(() => {});
   } catch (e) {
     fatal.value = String((e as Error)?.message ?? e);
   }
@@ -43,6 +45,7 @@ async function reloadRefs() {
 export async function changed() {
   await reloadRefs();
   dataVersion.value++;
+  void scheduleCardReminders(repo).catch(() => {});
 }
 
 export const ownerById = (id?: string) => owners.value.find(o => o.id === id);

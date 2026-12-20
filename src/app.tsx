@@ -8,6 +8,10 @@ import { AccountDetail, AccountForm, Accounts } from './routes/accounts';
 import { Categories, Lists, More, Owners } from './routes/more';
 import { ExportPage, ImportPage } from './routes/excel';
 import { SheetView } from './routes/sheet';
+import { Insights } from './routes/insights';
+import { Budgets } from './routes/budgets';
+import { Business } from './routes/business';
+import { SettingsPage } from './routes/settings';
 
 export function App() {
   if (fatal.value) return <main class="shell"><h1>Couldn't open your data</h1><p class="muted">{fatal.value}</p></main>;
@@ -31,6 +35,10 @@ export function App() {
           <Route path="/export" component={ExportPage} />
           <Route path="/import" component={ImportPage} />
           <Route path="/sheet" component={SheetView} />
+          <Route path="/insights" component={Insights} />
+          <Route path="/budgets" component={Budgets} />
+          <Route path="/business" component={Business} />
+          <Route path="/settings" component={SettingsPage} />
           <Route default component={Home} />
         </Router>
       </main>

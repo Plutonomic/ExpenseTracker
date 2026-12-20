@@ -6,12 +6,16 @@ import { Chips, Header, Select, val } from '../ui/components';
 
 export function More() {
   const links: [string, string, string][] = [
+    ['/insights', 'Insights', 'Trends, categories, needs vs wants'],
+    ['/budgets', 'Budgets', 'Monthly limits and alerts'],
+    ['/business', "Mother's business", 'Takings, cash in hand, profit'],
     ['/sheet', 'View as sheet', 'Spreadsheet view of your entries'],
     ['/export', 'Export to Excel', 'Download, share or back up (.xlsx / .csv)'],
     ['/import', 'Import from Excel', 'Your old tracker sheet or an app backup'],
     ['/more/owners', 'Money owners', 'Me, business, family…'],
     ['/more/categories', 'Categories', 'Personal and business'],
     ['/more/lists', 'Payment methods & income sources', ''],
+    ['/settings', 'Settings', 'Alerts and reminders'],
   ];
   return (
     <div class="page">
