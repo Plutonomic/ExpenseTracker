@@ -163,3 +163,8 @@ android/app/release/
 *.jks
 .clasp.json
 apps-script/.secrets*
+
+# release signing (never commit)
+android/keystore.properties
+*.jks
+*.keystore

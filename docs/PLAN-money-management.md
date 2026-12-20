@@ -167,7 +167,7 @@ same tabs back for restore.
 | 3 | ✅ Excel | import of the old workbook into the ledger, export with new tabs |
 | 4 | ✅ Analytics | Money Overview, owner/account reports, budgets per owner, business dashboard |
 | 5 ✅ | Extras | card due reminders, recurring, receipts, lock, auto-backup |
-| 6 | Release | |
+| 6 ✅ | Release | |
 
 ### Phase 1b test list
 - Multiple accounts and owners: balances, owner shares sum to the account balance
