@@ -173,4 +173,7 @@ export interface Settings {
   dailyReminderTime: string | null;
   /** Save an Excel backup automatically every 7 days (Android). */
   autoBackup: boolean;
+  /** How often to look for a new app version. */
+  updateCheck: 'off' | 'daily' | 'weekly';
+  lastUpdateCheck: number | null;
 }

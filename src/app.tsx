@@ -1,5 +1,6 @@
 import { LocationProvider, Router, Route } from 'preact-iso';
-import { fatal, locked, ready } from './state';
+import { fatal, locked, ready, updateAvailable } from './state';
+import { openDownload } from './lib/update';
 import { LockScreen } from './ui/lock-screen';
 import { BottomNav, Toast } from './ui/components';
 import { Home } from './routes/home';
@@ -22,6 +23,13 @@ export function App() {
   return (
     <LocationProvider>
       <main class="shell">
+        {updateAvailable.value && (
+          <div class="update-banner" role="status">
+            <span>Version {updateAvailable.value.version} is available</span>
+            <button class="btn small primary" onClick={() => openDownload(updateAvailable.value!.apkUrl)}>Download</button>
+            <button class="btn small" aria-label="Dismiss" onClick={() => (updateAvailable.value = null)}>Later</button>
+          </div>
+        )}
         <Router>
           <Route path="/" component={Home} />
           <Route path="/txns" component={Txns} />

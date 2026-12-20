@@ -63,6 +63,8 @@ export const DEFAULT_SETTINGS: Settings = {
   biometricUnlock: false,
   dailyReminderTime: null,
   autoBackup: true,
+  updateCheck: 'weekly',
+  lastUpdateCheck: null,
 };
 
 const PALETTE = [

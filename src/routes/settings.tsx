@@ -6,11 +6,14 @@ import { Card, Field, Header } from '../ui/components';
 import { biometricAvailable, setPin } from '../lib/lock';
 import { backupNow, scheduleDailyReminder } from '../lib/backup';
 import { useEffect, useState } from 'preact/hooks';
+import { APP_VERSION, fetchUpdate, openDownload } from '../lib/update';
+import { updateAvailable } from '../state';
 
 export function SettingsPage() {
   const repo = useRepo();
   const s = useData(r => r.settings.get());
   const [bioOk, setBioOk] = useState(false);
+  const [checking, setChecking] = useState(false);
   useEffect(() => { biometricAvailable().then(setBioOk); }, []);
   if (!s) return <><Header title="Settings" back /><p class="muted pad">Loading…</p></>;
 
@@ -100,6 +103,31 @@ export function SettingsPage() {
           try { toast(`Saved to ${await backupNow(repo)}`); await changed(); }
           catch (e) { toast(`Backup failed: ${(e as Error).message}`); }
         }}>Back up now</button>
+      </Card>
+
+      <h2 class="section">App updates</h2>
+      <Card class="form">
+        <p class="small">You have version <strong>{APP_VERSION}</strong></p>
+        <Field label="Check for updates automatically" hint="Checks when you open the app. Only asks GitHub for the latest version number; none of your data is sent.">
+          <select class="input" value={s.updateCheck} onChange={e => save('updateCheck', e.currentTarget.value as Settings['updateCheck'])}>
+            <option value="daily">Every day</option>
+            <option value="weekly">Every week</option>
+            <option value="off">Never</option>
+          </select>
+        </Field>
+        <p class="muted small">Last checked: {s.lastUpdateCheck ? new Date(s.lastUpdateCheck).toLocaleString() : 'never'}</p>
+        <button class="btn" disabled={checking} onClick={async () => {
+          setChecking(true);
+          try {
+            const info = await fetchUpdate();
+            await repo.settings.set('lastUpdateCheck', Date.now());
+            await changed();
+            updateAvailable.value = info;
+            if (!info) toast('You have the latest version');
+            else if (confirm(`Version ${info.version} is available.${info.notes ? '\n\n' + info.notes.slice(0, 400) : ''}\n\nDownload now?`)) openDownload(info.apkUrl);
+          } catch (e) { toast(`Could not check: ${(e as Error).message}`); }
+          finally { setChecking(false); }
+        }}>{checking ? 'Checking…' : 'Check for updates now'}</button>
       </Card>
     </div>
   );

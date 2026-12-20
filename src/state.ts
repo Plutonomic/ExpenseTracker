@@ -15,6 +15,8 @@ export const dataVersion = signal(0);
 export const ready = signal(false);
 /** True while the PIN/fingerprint lock screen is shown. */
 export const locked = signal(false);
+/** Set when a newer app version is published; shows the update banner. */
+export const updateAvailable = signal<import('./lib/update').UpdateInfo | null>(null);
 export const fatal = signal<string | null>(null);
 
 let repo: Repo;
@@ -58,6 +60,11 @@ async function startupTasks() {
     const where = await autoBackupIfDue(repo);
     if (where) toast(`Backup saved to ${where}`);
   } catch (e) { toast(`Automatic backup failed: ${(e as Error).message}`); }
+  try {
+    const { autoCheckIfDue } = await import('./lib/update');
+    const info = await autoCheckIfDue(repo);
+    if (info) updateAvailable.value = info;
+  } catch { /* offline or rate-limited: try again next time */ }
 }
 
 /** Lock again after the app has been in the background for this long. */
