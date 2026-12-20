@@ -10,10 +10,12 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "android": "npm run build && npx cap sync android && npx cap open android",
-    "sync": "npm run build && npx cap sync android"
+    "sync": "npm run build && npx cap sync android",
+    "e2e": "node e2e/smoke.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.2.0",
     "@capacitor/network": "^9.0.2",
     "@capacitor/preferences": "^9.0.2",
@@ -26,6 +28,7 @@
     "@capacitor/cli": "^9.2.0",
     "@preact/preset-vite": "^2.10.6",
     "fake-indexeddb": "^6.2.9",
+    "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"

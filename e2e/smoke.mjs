@@ -1,0 +1,128 @@
+// End-to-end smoke test of the built web app in a mobile-sized browser.
+// Usage: npm run build && node e2e/smoke.mjs [screenshotDir]
+// Needs a Chromium-based browser: set BROWSER_PATH or have Edge/Chrome installed.
+import { chromium } from 'playwright-core';
+import { preview } from 'vite';
+import { existsSync, mkdirSync } from 'node:fs';
+
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+const candidates = [
+  process.env.BROWSER_PATH,
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  '/usr/bin/google-chrome', '/usr/bin/chromium',
+].filter(Boolean);
+const executablePath = candidates.find(p => existsSync(p));
+
+const server = await preview({ preview: { port: 4173, strictPort: true } });
+const browser = await chromium.launch({ executablePath, headless: true });
+const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+page.on('dialog', d => d.accept());
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+
+const BASE = 'http://localhost:4173';
+let failures = 0;
+const expectText = async (text, where = 'body') => {
+  try {
+    await page.locator(where).getByText(text, { exact: false }).first().waitFor({ timeout: 4000 });
+    console.log(`  ✓ ${text}`);
+  } catch {
+    failures++;
+    console.log(`  ✗ expected "${text}"`);
+  }
+};
+const shot = async name => shots && page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+const field = label => page.locator('.field').filter({ has: page.locator('.field-label', { hasText: new RegExp(`^${label}$`) }) });
+
+async function add({ kind, amount, account, to, owner, category, source, description }) {
+  await page.goto(`${BASE}/`);
+  await page.getByRole('link', { name: 'Add' }).click();
+  await page.getByLabel('Amount').waitFor();
+  if (kind) await page.getByRole('radio', { name: kind, exact: true }).click();
+  await page.getByLabel('Amount').fill(String(amount));
+  if (description) await field('Description').locator('input').fill(description);
+  if (account) await field(kind === 'Transfer' || kind === 'Card bill' ? 'From account' : 'Account').locator('select').selectOption({ label: account });
+  if (to) await field('To account').locator('select').selectOption({ label: to });
+  if (owner) await field('Whose money').getByRole('radio', { name: owner }).click();
+  if (category) await field('Category').getByRole('radio', { name: category }).click();
+  if (source) await field('Source').getByRole('radio', { name: source }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor({ timeout: 4000 });
+}
+
+try {
+  console.log('Home loads');
+  await page.goto(BASE);
+  await expectText('Money Overview');
+  await shot('01-home-empty');
+
+  console.log('Entries');
+  await add({ kind: 'Income', amount: 25000, description: 'Salary', account: 'HDFC Savings', source: 'Salary' });
+  await add({ kind: 'Income', amount: 5000, description: 'Shop GPay', account: 'IOB Savings', owner: "Mother's Business", source: 'Business Sales' });
+  await add({ kind: 'Transfer', amount: 5000, account: 'HDFC Savings', to: 'IOB Savings' });
+  await add({ kind: 'Expense', amount: 1000, description: 'Groceries', account: 'HDFC Credit Card', category: 'Groceries' });
+  await add({ kind: 'Card bill', amount: 1000 });
+
+  console.log('Overview numbers');
+  await page.goto(BASE);
+  await expectText('₹29,000');   // net worth: HDFC 19,000 + IOB 10,000, card 0
+  await expectText('₹24,000');   // Me
+  await expectText('₹5,000');    // Mother's Business
+  await expectText('₹25,000');   // my income this month (business income excluded)
+  await shot('02-home');
+
+  console.log('Account split');
+  await page.getByRole('link', { name: /IOB Savings/ }).first().click();
+  await expectText('₹10,000');
+  await expectText("Mother's Business");
+  await shot('03-iob');
+
+  console.log('Card');
+  await page.goto(`${BASE}/accounts`);
+  await page.getByRole('link', { name: /HDFC Credit Card/ }).click();
+  await expectText('Outstanding');
+  await expectText('Card bill payment');
+  await shot('04-card');
+
+  console.log('Reconcile');
+  await page.goto(`${BASE}/accounts`);
+  await page.getByRole('link', { name: /HDFC Savings/ }).click();
+  await page.getByRole('button', { name: 'Reconcile' }).click();
+  await field('Actual balance').locator('input').fill('18800');
+  await page.getByRole('button', { name: 'Compare' }).click();
+  await expectText('Off by');
+  await page.getByRole('button', { name: 'Adjust' }).click();
+  await expectText('Adjustment added');
+  await expectText('₹18,800');
+  await shot('05-reconcile');
+
+  console.log('Activity + filter');
+  await page.goto(`${BASE}/txns`);
+  await expectText('Shop GPay');
+  await page.getByPlaceholder('Search').fill('groc');
+  await expectText('Groceries');
+  await shot('06-activity');
+
+  console.log('Edit + delete');
+  await page.getByRole('link', { name: /Groceries/ }).first().click();
+  await expectText('Edit expense');
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await expectText('Deleted');
+
+  console.log('New account with split opening');
+  await page.goto(`${BASE}/accounts/new`);
+  await field('Account name').locator('input').fill('Joint Wallet');
+  await page.getByRole('radio', { name: 'Wallet' }).click();
+  await field('Opening balance').locator('input').first().fill('1200');
+  await page.getByRole('button', { name: 'Add account' }).click();
+  await expectText('₹1,200');
+  await shot('07-new-account');
+} finally {
+  if (errors.length) { failures += errors.length; console.log('Page errors:', errors); }
+  await browser.close();
+  await new Promise(r => server.httpServer.close(r));
+}
+console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');
+process.exit(failures ? 1 : 0);
