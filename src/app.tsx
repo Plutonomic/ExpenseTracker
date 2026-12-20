@@ -6,6 +6,8 @@ import { Txns } from './routes/txns';
 import { TxnForm } from './routes/txn-form';
 import { AccountDetail, AccountForm, Accounts } from './routes/accounts';
 import { Categories, Lists, More, Owners } from './routes/more';
+import { ExportPage, ImportPage } from './routes/excel';
+import { SheetView } from './routes/sheet';
 
 export function App() {
   if (fatal.value) return <main class="shell"><h1>Couldn't open your data</h1><p class="muted">{fatal.value}</p></main>;
@@ -26,6 +28,9 @@ export function App() {
           <Route path="/more/owners" component={Owners} />
           <Route path="/more/categories" component={Categories} />
           <Route path="/more/lists" component={Lists} />
+          <Route path="/export" component={ExportPage} />
+          <Route path="/import" component={ImportPage} />
+          <Route path="/sheet" component={SheetView} />
           <Route default component={Home} />
         </Router>
       </main>

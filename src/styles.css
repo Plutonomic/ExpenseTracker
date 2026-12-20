@@ -159,3 +159,19 @@ details.more[open] { display: flex; flex-direction: column; gap: 12px; }
   bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom)); z-index: 20;
   background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; max-width: 90vw; font-size: .9rem;
 }
+
+/* sheet view */
+.sheet { overflow: auto; height: calc(100vh - 290px); min-height: 300px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); -webkit-overflow-scrolling: touch; }
+.sheet-inner { position: relative; }
+.tr { display: flex; position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--line); align-items: center; }
+.tr.thead { position: sticky; top: 0; z-index: 2; background: var(--surface-2); height: 40px; }
+.th, .td { flex: none; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .85rem; }
+.th { background: none; border: 0; text-align: left; font-weight: 700; height: 100%; cursor: pointer; }
+.th:first-child, .td:first-child { position: sticky; left: 0; z-index: 1; height: 100%; display: flex; align-items: center; box-shadow: 1px 0 0 var(--line); }
+.td:first-child { background: var(--surface); }
+.th:first-child { background: var(--surface-2); }
+.tr:not(.thead) { background: var(--surface); cursor: pointer; }
+.tr:not(.thead):active { background: var(--surface-2); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+ul.plain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+label.btn input[hidden] { display: none; }

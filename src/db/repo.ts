@@ -204,7 +204,7 @@ export function createRepo(db: DB) {
 
   /** Validate against stored data and fill in derived fields. Runs inside `tx`. */
   async function prepare(
-    tx: ReturnType<typeof writeTx>, input: TxnInput, existing?: Txn,
+    tx: ReturnType<typeof writeTx>, input: TxnInput, existing?: Txn, newTxnId?: string,
   ): Promise<Txn> {
     const now = Date.now();
     const t = {
@@ -212,7 +212,7 @@ export function createRepo(db: DB) {
       description: input.description.trim(),
       notes: input.notes.trim(),
       reference: input.reference?.trim() || undefined,
-      id: existing?.id ?? newId(),
+      id: existing?.id ?? newTxnId ?? newId(),
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     } as Txn;
@@ -263,11 +263,15 @@ export function createRepo(db: DB) {
   }
 
   const txns = {
-    /** Record a transaction and its legs atomically. */
-    async add(input: TxnInput): Promise<Txn> {
+    /**
+     * Record a transaction and its legs atomically. `opts.id` keeps a known id
+     * (restoring an exported workbook); it must not exist yet.
+     */
+    async add(input: TxnInput, opts: { id?: string } = {}): Promise<Txn> {
       const tx = writeTx();
       try {
-        const t = await prepare(tx, input);
+        if (opts.id) check(!(await tx.objectStore('transactions').get(opts.id)), 'Transaction id already exists');
+        const t = await prepare(tx, input, undefined, opts.id);
         await tx.objectStore('transactions').add(t);
         await writeLegs(tx, t);
         await tx.done;

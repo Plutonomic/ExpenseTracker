@@ -13,6 +13,11 @@ export function Home() {
   const bizToday = useData(r => r.reports.summary({ from: today, to: today, ownerId: OWNER.business }), [today]);
   const loans = useData(r => r.reports.loans());
   const recent = useData(r => r.txns.list({ from: monthStart(today) }).then(l => l.slice(0, 5)), [today]);
+  const backup = useData(async r => {
+    const [count, s] = await Promise.all([r.txns.count(), r.settings.get()]);
+    const days = s.lastBackupAt ? Math.floor((Date.now() - s.lastBackupAt) / 86_400_000) : null;
+    return { show: count > 0 && (days === null || days >= 7), days };
+  });
 
   const active = accounts.value.filter(a => a.status === 'active');
   const sumType = (types: string[]) =>
@@ -27,6 +32,13 @@ export function Home() {
   return (
     <div class="page">
       <Header title="Money Overview" />
+
+      {backup?.show && (
+        <a class="note" href="/export">
+          Your data lives only on this phone. {backup.days === null ? 'No backup yet.' : `Last backup ${backup.days} days ago.`}{' '}
+          <b>Export an All-time Excel backup →</b>
+        </a>
+      )}
 
       <Card class="hero">
         <span class="muted small">Net worth (all owners)</span>

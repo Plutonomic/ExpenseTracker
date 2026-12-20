@@ -3,7 +3,10 @@
 // Needs a Chromium-based browser: set BROWSER_PATH or have Edge/Chrome installed.
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import writeXlsxFile from 'write-excel-file/node';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -50,6 +53,7 @@ async function add({ kind, amount, account, to, owner, category, source, descrip
   if (source) await field('Source').getByRole('radio', { name: source }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor({ timeout: 4000 });
+  await page.waitForURL(u => !u.pathname.startsWith('/add'));
 }
 
 try {
@@ -119,6 +123,54 @@ try {
   await page.getByRole('button', { name: 'Add account' }).click();
   await expectText('₹1,200');
   await shot('07-new-account');
+
+  console.log('Import a legacy spreadsheet');
+  const tmp = mkdtempSync(join(tmpdir(), 'et-e2e-'));
+  const legacyPath = join(tmp, 'legacy.xlsx');
+  const d = s => new Date(`${s}T00:00:00Z`);
+  const legacy = await writeXlsxFile([
+    { sheet: 'Expense Entry', data: [['EXPENSE ENTRY'], ['help'], ['Entries: 2'],
+      ['Date', 'Description', 'Category', 'Payment Method', 'Amount (₹)', 'Account', 'Notes'],
+      [{ value: d('2026-11-03'), type: Date, format: 'dd-mmm-yyyy' }, 'Old fuel', 'Bike', 'UPI', 443, 'IOB', null],
+      [{ value: d('2026-11-04'), type: Date, format: 'dd-mmm-yyyy' }, 'Old snacks', 'Outside Snacks', 'Cash', 30, 'Cash', 'x']] },
+    { sheet: 'Income Tracker', data: [['INCOME'], ['x'], ['y'],
+      ['Date', 'Income Source', 'Description', 'Amount', 'Account', 'Notes'],
+      [{ value: d('2026-11-01'), type: Date, format: 'dd-mmm-yyyy' }, 'Salary', 'Oct salary', 18000, 'HDFC', null]] },
+  ]).toArrayBuffer();
+  writeFileSync(legacyPath, Buffer.from(legacy));
+  await page.goto(`${BASE}/import`);
+  await page.locator('input[type=file]').setInputFiles(legacyPath);
+  await expectText('Original spreadsheet tracker');
+  await expectText('2 expenses, 1 income');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expectText('3 added');
+  await shot('08-import');
+
+  console.log('Export backup and re-import it');
+  await page.goto(`${BASE}/export`);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /Export Excel/ }).click(),
+  ]);
+  const backupPath = join(tmp, download.suggestedFilename());
+  await download.saveAs(backupPath);
+  console.log(`  ✓ downloaded ${download.suggestedFilename()}`);
+  await page.goto(`${BASE}/import`);
+  await page.locator('input[type=file]').setInputFiles(backupPath);
+  await expectText('Exported by this app');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expectText('0 added · 0 updated');
+
+  console.log('Sheet view');
+  await page.goto(`${BASE}/sheet`);
+  await page.getByRole('radio', { name: 'All' }).click();
+  await expectText('Old fuel', '.sheet');
+  await expectText('Shop GPay', '.sheet');
+  await page.getByRole('button', { name: /^Amount/ }).click();
+  const tops = await page.locator('.sheet .tr:not(.thead)').evaluateAll(rs => rs.map(r => r.getBoundingClientRect().top));
+  if (new Set(tops).size === tops.length && tops.length > 1) console.log(`  ✓ ${tops.length} sheet rows laid out separately`);
+  else { failures++; console.log('  ✗ sheet rows overlap', tops); }
+  await shot('09-sheet');
 } finally {
   if (errors.length) { failures += errors.length; console.log('Page errors:', errors); }
   await browser.close();

@@ -6,6 +6,9 @@ import { Chips, Header, Select, val } from '../ui/components';
 
 export function More() {
   const links: [string, string, string][] = [
+    ['/sheet', 'View as sheet', 'Spreadsheet view of your entries'],
+    ['/export', 'Export to Excel', 'Download, share or back up (.xlsx / .csv)'],
+    ['/import', 'Import from Excel', 'Your old tracker sheet or an app backup'],
     ['/more/owners', 'Money owners', 'Me, business, family…'],
     ['/more/categories', 'Categories', 'Personal and business'],
     ['/more/lists', 'Payment methods & income sources', ''],
@@ -21,7 +24,6 @@ export function More() {
           </a>
         ))}
       </div>
-      <p class="muted small pad">Excel export, budgets and reports arrive in the next phases.</p>
     </div>
   );
 }
