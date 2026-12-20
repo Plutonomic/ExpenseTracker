@@ -15,7 +15,8 @@ export function More() {
     ['/more/owners', 'Money owners', 'Me, business, family…'],
     ['/more/categories', 'Categories', 'Personal and business'],
     ['/more/lists', 'Payment methods & income sources', ''],
-    ['/settings', 'Settings', 'Alerts and reminders'],
+    ['/recurring', 'Recurring', 'Rent, salary, subscriptions'],
+    ['/settings', 'Settings', 'Lock, reminders, backup'],
   ];
   return (
     <div class="page">

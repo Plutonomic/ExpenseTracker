@@ -211,6 +211,45 @@ try {
   await page.waitForURL(u => u.pathname === '/business');
   await expectText('₹5,750'); // Shop GPay 5,000 earlier today + 750 cash
   await shot('12-business');
+
+  console.log('Recurring + receipt');
+  const sd = new Date(); sd.setMonth(sd.getMonth() - 2);
+  const start = `${sd.getFullYear()}-${String(sd.getMonth() + 1).padStart(2, "0")}-${String(sd.getDate()).padStart(2, "0")}`;
+  await page.goto(`${BASE}/add`);
+  await page.getByLabel('Amount').fill('649');
+  await field('Description').locator('input').fill('Netflix');
+  await field('Category').getByRole('radio').first().click();
+  await field('Date').locator('input').fill(start);
+  await field('Repeat').getByRole('radio', { name: 'Monthly' }).click();
+  // 1x1 PNG
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await page.locator('input[type=file]').setInputFiles({ name: 'r.png', mimeType: 'image/png', buffer: png });
+  await page.locator('.receipt img').waitFor({ timeout: 4000 }).then(() => console.log('  ✓ receipt preview'), () => { failures++; console.log('  ✗ receipt preview'); });
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.waitForURL(u => !u.pathname.startsWith('/add'));
+  await page.goto(`${BASE}/recurring`);
+  await expectText('Netflix');
+  await expectText('posted 3×'); // start, +1 month, +2 months (today)
+  await shot('13-recurring');
+  await page.goto(`${BASE}/txns`);
+  await page.getByText('Netflix').last().click(); // oldest = the date typed, which holds the photo
+  await page.locator('.receipt img').waitFor({ timeout: 4000 }).then(() => console.log('  ✓ receipt saved with entry'), () => { failures++; console.log('  ✗ receipt not saved'); });
+
+  console.log('PIN lock');
+  await page.goto(`${BASE}/settings`);
+  promptAnswer = '1234';
+  await page.getByRole('button', { name: 'Set up PIN lock' }).click();
+  await expectText('Turn off lock');
+  promptAnswer = '';
+  await page.reload();
+  await expectText('Enter PIN');
+  await shot('14-lock');
+  for (const k of ['9', '9', '9', '9', '9', '9']) await page.getByRole('button', { name: k, exact: true }).click();
+  await expectText('Wrong PIN');
+  for (const k of ['1', '2', '3', '4']) await page.getByRole('button', { name: k, exact: true }).click();
+  await expectText('Security'); // unlocked, back on Settings
+  await page.getByRole('button', { name: 'Turn off lock' }).click();
+  await expectText('Set up PIN lock');
 } finally {
   if (errors.length) { failures += errors.length; console.log('Page errors:', errors); }
   await browser.close();

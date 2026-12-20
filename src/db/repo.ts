@@ -2,11 +2,12 @@ import type { DB } from './schema';
 import { DEFAULT_SETTINGS, colorFor } from './seed';
 import {
   ValidationError, accountsOf, addDays, check, legsFor, ownersOf, reportEffect, validateShape,
-  lastStatementDate, dayBefore,
+  lastStatementDate, dayBefore, isISODate,
 } from './ledger';
+import { dueDates, occurrence, type Rule } from './recurrence';
 import type {
   Account, AccountType, Budget, Category, CategoryScope, CategoryType, ISODate, Leg, ListItem,
-  ListKind, Owner, OwnerKind, Paise, Reconciliation, Settings, Txn, TxnInput, TxnType,
+  ListKind, Owner, OwnerKind, Paise, Reconciliation, Recurring, Settings, Txn, TxnInput, TxnType,
 } from './types';
 
 export { ValidationError };
@@ -76,8 +77,8 @@ const rangeKey = ({ from, to }: DateRange) =>
 /** Newest first; ties broken by creation time. */
 const byDateDesc = (a: Txn, b: Txn) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt;
 
-type Stores = 'transactions' | 'legs' | 'accounts' | 'owners' | 'reconciliations';
-const TX_STORES: Stores[] = ['transactions', 'legs', 'accounts', 'owners', 'reconciliations'];
+type Stores = 'transactions' | 'legs' | 'accounts' | 'owners' | 'reconciliations' | 'receipts';
+const TX_STORES: Stores[] = ['transactions', 'legs', 'accounts', 'owners', 'reconciliations', 'receipts'];
 
 export function createRepo(db: DB) {
   // ================================================================ owners
@@ -233,6 +234,7 @@ export function createRepo(db: DB) {
       updatedAt: now,
     } as Txn;
     if (!t.reference) delete t.reference;
+    if (existing?.recurringId && !t.recurringId) t.recurringId = existing.recurringId;
     validateShape(t);
 
     if (t.type === 'refund') {
@@ -323,6 +325,7 @@ export function createRepo(db: DB) {
         const legStore = tx.objectStore('legs');
         for (const key of await legStore.index('txId').getAllKeys(id)) await legStore.delete(key);
         await tx.objectStore('transactions').delete(id);
+        await tx.objectStore('receipts').delete(id);
         const recStore = tx.objectStore('reconciliations');
         for (const r of await recStore.getAll()) {
           if (r.resolvedByTxId === id) await recStore.put({ ...r, resolvedByTxId: undefined });
@@ -686,14 +689,101 @@ export function createRepo(db: DB) {
 
   /** Delete all transactions (lists, accounts, owners, budgets, settings kept). */
   async function clearEntries() {
-    const tx = db.transaction(['transactions', 'legs', 'reconciliations'], 'readwrite');
+    const tx = db.transaction(['transactions', 'legs', 'reconciliations', 'receipts'], 'readwrite');
     await Promise.all([
       tx.objectStore('transactions').clear(), tx.objectStore('legs').clear(),
-      tx.objectStore('reconciliations').clear(), tx.done,
+      tx.objectStore('reconciliations').clear(), tx.objectStore('receipts').clear(), tx.done,
     ]);
   }
 
-  return { owners, accounts, txns, reports, reconcile, categories, lists, budgets, settings, clearEntries };
+  // ================================================================ recurring schedules
+  const recurring = {
+    async list(): Promise<Recurring[]> {
+      return (await db.getAll('recurring')).sort((a, b) =>
+        Number(b.active) - Number(a.active) || (a.nextDate ?? '9').localeCompare(b.nextDate ?? '9'));
+    },
+    get: (id: string) => db.get('recurring', id),
+
+    async add(input: { name: string; template: TxnInput; rule: Rule }): Promise<Recurring> {
+      checkSchedule(input);
+      const r: Recurring = {
+        id: newId(), name: input.name.trim(), template: input.template, rule: input.rule,
+        posted: 0, nextDate: firstDue(input.rule, 0), active: true, createdAt: Date.now(),
+      };
+      await db.add('recurring', r);
+      return r;
+    },
+
+    /** Change a schedule. Already-posted entries are kept; a new start date restarts counting. */
+    async update(id: string, patch: { name?: string; template?: TxnInput; rule?: Rule; active?: boolean }) {
+      const cur = await db.get('recurring', id);
+      check(cur, 'Schedule not found');
+      const next: Recurring = { ...cur, ...patch, name: (patch.name ?? cur.name).trim() };
+      checkSchedule(next);
+      if (patch.rule && patch.rule.start !== cur.rule.start) next.posted = 0;
+      next.nextDate = firstDue(next.rule, next.posted);
+      await db.put('recurring', next);
+      return next;
+    },
+
+    /** Deleting a schedule never deletes entries it already posted. */
+    remove: (id: string) => db.delete('recurring', id),
+
+    /**
+     * Post every occurrence due on or before `today`. Idempotent: each occurrence
+     * has a fixed id (rec:<schedule>:<date>), so a re-run or crash can't double-post.
+     * Returns what was posted and any schedule that failed (e.g. its account was archived).
+     */
+    async runDue(on: ISODate = today()) {
+      const posted: Txn[] = [];
+      const failed: { id: string; name: string; error: string }[] = [];
+      for (const r of await db.getAll('recurring')) {
+        if (!r.active) continue;
+        let k = r.posted;
+        try {
+          for (const date of dueDates(r.rule, k, on)) {
+            const id = `rec:${r.id}:${date}`;
+            if (!(await db.get('transactions', id))) {
+              posted.push(await txns.add({ ...r.template, date, recurringId: r.id } as TxnInput, { id }));
+            }
+            k++;
+          }
+        } catch (e) {
+          failed.push({ id: r.id, name: r.name, error: (e as Error).message });
+        }
+        if (k !== r.posted) await db.put('recurring', { ...r, posted: k, nextDate: firstDue(r.rule, k) });
+      }
+      return { posted, failed };
+    },
+  };
+
+  function checkSchedule(r: { name: string; template: TxnInput; rule: Rule }) {
+    check(r.name.trim(), 'Give the schedule a name');
+    check(isISODate(r.rule.start), 'Invalid start date');
+    check(!r.rule.end || (isISODate(r.rule.end) && r.rule.end >= r.rule.start), 'End date must be after the start');
+    check(Number.isInteger(r.rule.interval) && r.rule.interval >= 1 && r.rule.interval <= 99, 'Repeat interval must be 1–99');
+    check(r.template.type !== 'refund' && r.template.type !== 'opening', 'This entry type cannot repeat');
+    validateShape({ ...r.template, date: r.rule.start, id: 'x', createdAt: 0, updatedAt: 0 } as Txn);
+  }
+
+  const firstDue = (rule: Rule, k: number): ISODate | null => {
+    const d = occurrence(rule, k);
+    return rule.end && d > rule.end ? null : d;
+  };
+
+  // ================================================================ receipt photos
+  const receipts = {
+    async put(txnId: string, blob: Blob) {
+      check(await db.get('transactions', txnId), 'Transaction not found');
+      check(blob.size <= 5 * 1024 * 1024, 'Photo is too large (max 5 MB)');
+      await db.put('receipts', { txnId, blob, mime: blob.type || 'image/jpeg', createdAt: Date.now() });
+    },
+    get: (txnId: string) => db.get('receipts', txnId),
+    remove: (txnId: string) => db.delete('receipts', txnId),
+    count: () => db.count('receipts'),
+  };
+
+  return { owners, accounts, txns, reports, reconcile, categories, lists, budgets, settings, recurring, receipts, clearEntries };
 }
 
 export type Repo = ReturnType<typeof createRepo>;

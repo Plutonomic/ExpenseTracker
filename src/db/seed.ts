@@ -58,6 +58,11 @@ export const DEFAULT_SETTINGS: Settings = {
   lastBackupAt: null,
   budgetAlerts: [],
   cardReminders: true,
+  pinHash: null,
+  pinSalt: '',
+  biometricUnlock: false,
+  dailyReminderTime: null,
+  autoBackup: true,
 };
 
 const PALETTE = [

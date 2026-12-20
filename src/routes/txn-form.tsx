@@ -8,6 +8,8 @@ import {
 import { formatINR, fromPaise, toPaise } from '../lib/money';
 import { TXN_LABEL, todayISO } from '../lib/format';
 import { checkBudgetAlert, notifyNow } from '../lib/alerts';
+import { compressImage } from '../lib/image';
+import type { Freq } from '../db/recurrence';
 import { Chips, Field, Header, Select, val, type ChipOption } from '../ui/components';
 
 /** Flat form state covering every transaction type. */
@@ -103,6 +105,25 @@ export function TxnForm() {
   const [original, setOriginal] = useState<Txn | null>(null);
   const [refundable, setRefundable] = useState<Txn | null>(null);
   const [busy, setBusy] = useState(false);
+  const [repeat, setRepeat] = useState<'none' | Freq>('none');
+  // Receipt photo: `changed` tracks whether it must be saved/removed.
+  const [receipt, setReceipt] = useState<{ blob: Blob | null; url: string | null; changed: boolean }>({ blob: null, url: null, changed: false });
+  useEffect(() => {
+    if (!editId) return;
+    repo.receipts.get(editId).then(r => r && setReceipt({ blob: r.blob, url: URL.createObjectURL(r.blob), changed: false }));
+  }, [editId]);
+  useEffect(() => () => { if (receipt.url) URL.revokeObjectURL(receipt.url); }, [receipt.url]);
+
+  async function pickReceipt(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      const blob = await compressImage(file);
+      setReceipt({ blob, url: URL.createObjectURL(blob), changed: true });
+    } catch (err) { toast((err as Error).message); }
+  }
 
   // Initialise: edit existing, refund of an expense, or new with query presets.
   useEffect(() => {
@@ -201,10 +222,26 @@ export function TxnForm() {
         if (dups.length && !confirm(`A ${formatINR(input.amount)} ${TXN_LABEL[input.type].toLowerCase()} on this account and date already exists (${dups[0].description || 'no description'}). Save anyway?`)) {
           return;
         }
-        await repo.txns.add(input);
-        toast('Saved');
+        if (repeat !== 'none') {
+          const s = await repo.recurring.add({
+            name: input.description || (input.type === 'expense' ? input.category : TXN_LABEL[input.type]),
+            template: input, rule: { freq: repeat, interval: 1, start: input.date },
+          });
+          const { posted } = await repo.recurring.runDue();
+          const first = posted.find(p => p.recurringId === s.id);
+          if (first && receipt.blob) await repo.receipts.put(first.id, receipt.blob);
+          toast(first ? 'Saved and scheduled' : `Scheduled. First entry on ${s.nextDate}`);
+        } else {
+          const t = await repo.txns.add(input);
+          if (receipt.blob) await repo.receipts.put(t.id, receipt.blob);
+          toast('Saved');
+        }
       } else {
         await repo.txns.update(original.id, input);
+        if (receipt.changed) {
+          if (receipt.blob) await repo.receipts.put(original.id, receipt.blob);
+          else await repo.receipts.remove(original.id);
+        }
         toast('Updated');
       }
       await changed();
@@ -322,6 +359,32 @@ export function TxnForm() {
         {!(f.type === 'expense' || f.type === 'income') && (
           <Field label="Description"><input class="input" value={f.description} onInput={e => set({ description: val(e) })} /></Field>
         )}
+
+        {f.type === 'expense' && (
+          <Field group label="Receipt photo">
+            {receipt.url ? (
+              <div class="receipt">
+                <a href={receipt.url} target="_blank" rel="noopener"><img src={receipt.url} alt="Receipt" /></a>
+                <button type="button" class="btn small" onClick={() => setReceipt({ blob: null, url: null, changed: true })}>Remove photo</button>
+              </div>
+            ) : (
+              <label class="btn">
+                Add photo
+                <input type="file" accept="image/*" capture="environment" hidden onChange={pickReceipt} />
+              </label>
+            )}
+          </Field>
+        )}
+
+        {!original && (f.type === 'expense' || f.type === 'income' || f.type === 'transfer') && (
+          <Field group label="Repeat" hint={repeat === 'none' ? undefined : 'Posts automatically on each date when you open the app. Manage in More → Recurring.'}>
+            <Chips value={repeat} onChange={setRepeat} options={[
+              { value: 'none', label: 'Once' }, { value: 'weekly', label: 'Weekly' },
+              { value: 'monthly', label: 'Monthly' }, { value: 'yearly', label: 'Yearly' },
+            ]} />
+          </Field>
+        )}
+        {original?.recurringId && <p class="muted small">Posted by a recurring schedule. <a href="/recurring">Manage schedules</a></p>}
 
         <details class="more" open={!!(f.notes || f.reference)}>
           <summary>Notes & reference</summary>

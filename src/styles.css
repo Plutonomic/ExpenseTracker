@@ -236,3 +236,18 @@ label.btn input[hidden] { display: none; }
 .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .shortcuts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .shortcuts .btn { flex-direction: column; gap: 2px; font-size: .85rem; }
+
+/* ---------- Phase 5: lock, receipts, recurring ---------- */
+.lock { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: var(--bg); padding: 24px; z-index: 50; }
+.lock-title { font-size: 20px; font-weight: 600; }
+.pin-dots { display: flex; gap: 12px; }
+.pin-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted); }
+.pin-dots i.on { background: var(--fg); border-color: var(--fg); }
+.lock-error { min-height: 20px; color: var(--status-critical); font-size: 14px; }
+.keypad { display: grid; grid-template-columns: repeat(3, 72px); gap: 12px; }
+.keypad button { width: 64px; height: 64px; justify-self: center; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font-size: 24px; }
+.keypad button:active { background: var(--line); }
+.receipt { display: flex; align-items: center; gap: 12px; }
+.receipt img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.rec-head { display: flex; justify-content: space-between; gap: 8px; }
+.rec.paused { opacity: .6; }

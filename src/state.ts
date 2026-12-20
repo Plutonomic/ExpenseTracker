@@ -13,6 +13,8 @@ export const incomeSources = signal<ListItem[]>([]);
 /** Bumped after every write so screens re-query. */
 export const dataVersion = signal(0);
 export const ready = signal(false);
+/** True while the PIN/fingerprint lock screen is shown. */
+export const locked = signal(false);
 export const fatal = signal<string | null>(null);
 
 let repo: Repo;
@@ -21,9 +23,12 @@ export const useRepo = () => repo;
 export async function init() {
   try {
     repo = await getRepo();
+    const s = await repo.settings.get();
+    locked.value = !!s.pinHash;
     await reloadRefs();
     ready.value = true;
     void scheduleCardReminders(repo).catch(() => {});
+    void startupTasks();
   } catch (e) {
     fatal.value = String((e as Error)?.message ?? e);
   }
@@ -39,6 +44,32 @@ async function reloadRefs() {
   categories.value = c;
   paymentMethods.value = pm;
   incomeSources.value = is;
+}
+
+/** Post due recurring entries and make the weekly backup. Failures are reported, never fatal. */
+async function startupTasks() {
+  try {
+    const { posted, failed } = await repo.recurring.runDue();
+    if (posted.length) { await changed(); toast(`Added ${posted.length} recurring ${posted.length === 1 ? 'entry' : 'entries'}`); }
+    if (failed.length) toast(`Recurring "${failed[0].name}" could not post: ${failed[0].error}`);
+  } catch (e) { toast(`Recurring entries: ${(e as Error).message}`); }
+  try {
+    const { autoBackupIfDue } = await import('./lib/backup');
+    const where = await autoBackupIfDue(repo);
+    if (where) toast(`Backup saved to ${where}`);
+  } catch (e) { toast(`Automatic backup failed: ${(e as Error).message}`); }
+}
+
+/** Lock again after the app has been in the background for this long. */
+const RELOCK_MS = 60_000;
+let hiddenAt = 0;
+export function onAppHidden() { hiddenAt = Date.now(); }
+export async function onAppVisible() {
+  if (!repo || !hiddenAt) return;
+  const away = Date.now() - hiddenAt;
+  hiddenAt = 0;
+  if (away > RELOCK_MS && (await repo.settings.get()).pinHash) locked.value = true;
+  if (away > 60 * 60_000) void startupTasks(); // e.g. left open overnight
 }
 
 /** Call after any write. */

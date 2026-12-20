@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
 import type {
-  Account, Budget, Category, ListItem, Leg, Owner, Reconciliation, Settings, Txn,
+  Account, Budget, Category, ListItem, Leg, Owner, Receipt, Reconciliation, Recurring, Settings, Txn,
 } from './types';
 import {
   DEFAULT_SETTINGS, OWNER, SEED_BUSINESS_CATEGORIES, SEED_CATEGORIES, SEED_LISTS_V1, SEED_OWNERS,
@@ -8,7 +8,7 @@ import {
 } from './seed';
 
 export const DB_NAME = 'expense-tracker';
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 /** Current (v2) schema. */
 export interface TrackerDB extends DBSchema {
@@ -29,6 +29,8 @@ export interface TrackerDB extends DBSchema {
   budgets: { key: [string, string]; value: Budget };
   reconciliations: { key: string; value: Reconciliation; indexes: { accountId: string } };
   settings: { key: string; value: { key: keyof Settings; value: unknown } };
+  recurring: { key: string; value: Recurring; indexes: { nextDate: string } };
+  receipts: { key: string; value: Receipt };
 }
 
 export type DB = IDBPDatabase<TrackerDB>;
@@ -51,6 +53,7 @@ export function openTrackerDB(name = DB_NAME, version = DB_VERSION): Promise<DB>
       const atx = tx as unknown as AnyTx;
       if (oldVersion < 1) migrateTo1(adb, atx);
       if (oldVersion < 2 && (newVersion ?? 0) >= 2) await migrateTo2(adb, atx);
+      if (oldVersion < 3 && (newVersion ?? 0) >= 3) migrateTo3(adb);
     },
   }) as Promise<DB>;
 }
@@ -197,6 +200,14 @@ async function migrateTo2(db: AnyDB, tx: AnyTx) {
   for (const b of oldBudgets) {
     await tx.objectStore('budgets').put({ ownerId: OWNER.me, category: b.category, monthly: b.monthly });
   }
+}
+
+// ------------------------------------------------------------ v3: recurring schedules, receipt photos
+
+function migrateTo3(db: AnyDB) {
+  const rec = db.createObjectStore('recurring', { keyPath: 'id' });
+  rec.createIndex('nextDate', 'nextDate');
+  db.createObjectStore('receipts', { keyPath: 'txnId' });
 }
 
 let shared: Promise<DB> | null = null;

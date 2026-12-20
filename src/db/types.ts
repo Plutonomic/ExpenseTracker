@@ -1,3 +1,5 @@
+import type { Rule } from './recurrence';
+
 /** ISO calendar date, `YYYY-MM-DD` (local, no time zone). */
 export type ISODate = string;
 /** Money in integer paise (₹1 = 100). Never floats. */
@@ -58,6 +60,8 @@ interface Common {
   paymentMethod?: string;
   /** Bank/UPI reference; unique when present. */
   reference?: string;
+  /** Set on entries posted by a recurring schedule. */
+  recurringId?: string;
 }
 
 /** What the user enters. Legs (the money movements) are derived from it. */
@@ -128,6 +132,28 @@ export interface Reconciliation {
   resolvedByTxId?: string;
 }
 
+/** A schedule that posts the same transaction repeatedly (rent, insurance, SIP). */
+export interface Recurring {
+  id: string;
+  name: string;
+  /** The transaction to post; its date is replaced by each occurrence. */
+  template: TxnInput;
+  rule: Rule;
+  /** Occurrences already posted (index of the next one). */
+  posted: number;
+  nextDate: ISODate | null;
+  active: boolean;
+  createdAt: number;
+}
+
+/** Receipt photo for a transaction, stored inside the app database. */
+export interface Receipt {
+  txnId: string;
+  blob: Blob;
+  mime: string;
+  createdAt: number;
+}
+
 export interface Settings {
   highValueThreshold: Paise;
   nearLimitPct: number;
@@ -138,4 +164,13 @@ export interface Settings {
   budgetAlerts: string[];
   /** Notify before credit card due dates. */
   cardReminders: boolean;
+  /** App lock: SHA-256 of salt+PIN, or null when the lock is off. */
+  pinHash: string | null;
+  pinSalt: string;
+  /** Allow fingerprint/face to unlock (PIN stays as fallback). */
+  biometricUnlock: boolean;
+  /** Daily "log your spending" reminder time "HH:MM", or null. */
+  dailyReminderTime: string | null;
+  /** Save an Excel backup automatically every 7 days (Android). */
+  autoBackup: boolean;
 }

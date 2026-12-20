@@ -1,5 +1,6 @@
 import { LocationProvider, Router, Route } from 'preact-iso';
-import { fatal, ready } from './state';
+import { fatal, locked, ready } from './state';
+import { LockScreen } from './ui/lock-screen';
 import { BottomNav, Toast } from './ui/components';
 import { Home } from './routes/home';
 import { Txns } from './routes/txns';
@@ -12,10 +13,12 @@ import { Insights } from './routes/insights';
 import { Budgets } from './routes/budgets';
 import { Business } from './routes/business';
 import { SettingsPage } from './routes/settings';
+import { RecurringPage } from './routes/recurring';
 
 export function App() {
   if (fatal.value) return <main class="shell"><h1>Couldn't open your data</h1><p class="muted">{fatal.value}</p></main>;
   if (!ready.value) return <main class="shell splash">Loading…</main>;
+  if (locked.value) return <LockScreen />;
   return (
     <LocationProvider>
       <main class="shell">
@@ -39,6 +42,7 @@ export function App() {
           <Route path="/budgets" component={Budgets} />
           <Route path="/business" component={Business} />
           <Route path="/settings" component={SettingsPage} />
+          <Route path="/recurring" component={RecurringPage} />
           <Route default component={Home} />
         </Router>
       </main>

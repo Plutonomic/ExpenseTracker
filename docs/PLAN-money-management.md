@@ -166,7 +166,7 @@ same tabs back for restore.
 | 2 | ✅ Core UI | add-transaction (all types), transaction list + filters, accounts list/detail, owners & categories management |
 | 3 | ✅ Excel | import of the old workbook into the ledger, export with new tabs |
 | 4 | ✅ Analytics | Money Overview, owner/account reports, budgets per owner, business dashboard |
-| 5 | Extras | card due reminders, recurring, receipts, lock, auto-backup |
+| 5 ✅ | Extras | card due reminders, recurring, receipts, lock, auto-backup |
 | 6 | Release | |
 
 ### Phase 1b test list

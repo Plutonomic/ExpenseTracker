@@ -3,10 +3,15 @@ import { changed, toast, useData, useRepo } from '../state';
 import { fromPaise, toPaise } from '../lib/money';
 import { scheduleCardReminders } from '../lib/alerts';
 import { Card, Field, Header } from '../ui/components';
+import { biometricAvailable, setPin } from '../lib/lock';
+import { backupNow, scheduleDailyReminder } from '../lib/backup';
+import { useEffect, useState } from 'preact/hooks';
 
 export function SettingsPage() {
   const repo = useRepo();
   const s = useData(r => r.settings.get());
+  const [bioOk, setBioOk] = useState(false);
+  useEffect(() => { biometricAvailable().then(setBioOk); }, []);
   if (!s) return <><Header title="Settings" back /><p class="muted pad">Loading…</p></>;
 
   async function save<K extends keyof Settings>(key: K, value: Settings[K]) {
@@ -41,6 +46,60 @@ export function SettingsPage() {
           Remind me 3 days before a credit card bill is due
         </label>
         <button class="btn" onClick={async () => { await save('budgetAlerts', []); }}>Reset budget alerts for this month</button>
+      </Card>
+
+      <h2 class="section">Security</h2>
+      <Card class="form">
+        <p class="muted small">The lock hides the app from someone holding your unlocked phone. It does not encrypt your data.</p>
+        {s.pinHash ? (
+          <>
+            <button class="btn" onClick={async () => {
+              const pin = prompt('New PIN (4–6 digits)');
+              if (pin === null) return;
+              try { await setPin(repo, pin.trim()); await changed(); toast('PIN changed'); } catch (e) { toast((e as Error).message); }
+            }}>Change PIN</button>
+            <button class="btn danger" onClick={async () => {
+              if (!confirm('Turn off the app lock?')) return;
+              await setPin(repo, null); await changed(); toast('Lock turned off');
+            }}>Turn off lock</button>
+            {bioOk && (
+              <label class="check">
+                <input type="checkbox" checked={s.biometricUnlock} onChange={e => save('biometricUnlock', e.currentTarget.checked)} />
+                Unlock with fingerprint
+              </label>
+            )}
+          </>
+        ) : (
+          <button class="btn" onClick={async () => {
+            const pin = prompt('Choose a PIN (4–6 digits)');
+            if (pin === null) return;
+            const again = prompt('Enter the PIN again');
+            if (again?.trim() !== pin.trim()) { toast('PINs did not match'); return; }
+            try { await setPin(repo, pin.trim()); await changed(); toast('Lock on. You will need the PIN after 1 minute away.'); } catch (e) { toast((e as Error).message); }
+          }}>Set up PIN lock</button>
+        )}
+      </Card>
+
+      <h2 class="section">Reminders & backup</h2>
+      <Card class="form">
+        <Field label="Daily reminder" hint="A notification to log the day's spending. Leave empty for none.">
+          <input class="input" type="time" value={s.dailyReminderTime ?? ''} onChange={async e => {
+            const t = e.currentTarget.value || null;
+            await repo.settings.set('dailyReminderTime', t);
+            const ok = await scheduleDailyReminder(t).catch(() => false);
+            await changed();
+            toast(t ? (ok ? `Reminder set for ${t}` : 'Saved. Notifications work in the Android app only, and need permission.') : 'Reminder off');
+          }} />
+        </Field>
+        <label class="check">
+          <input type="checkbox" checked={s.autoBackup} onChange={e => save('autoBackup', e.currentTarget.checked)} />
+          Weekly backup to Documents/ExpenseTracker/Backups (keeps the last 5)
+        </label>
+        <p class="muted small">Last backup: {s.lastBackupAt ? new Date(s.lastBackupAt).toLocaleString() : 'never'}</p>
+        <button class="btn" onClick={async () => {
+          try { toast(`Saved to ${await backupNow(repo)}`); await changed(); }
+          catch (e) { toast(`Backup failed: ${(e as Error).message}`); }
+        }}>Back up now</button>
       </Card>
     </div>
   );
