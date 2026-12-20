@@ -94,7 +94,7 @@ Target: app JS < 120 KB gzip at startup. APK ≈ 5 MB.
 | # | Phase | Done when |
 |---|---|---|
 | 0 | Scaffold | ✅ web build, tests, debug APK, CI |
-| 1 | Data layer | IndexedDB schema + migrations, repositories, seed lists, unit tests (fake-indexeddb) |
+| 1 | ✅ Data layer | IndexedDB schema + migrations, repositories, seed lists, unit tests (fake-indexeddb) |
 | 2 | Core UI | quick-add (keypad first, smart defaults), list grouped by day, edit/delete/duplicate, search & filters, income, manage lists |
 | 3 | Excel | import existing workbook (migration), export workbook + CSV, share/open-with, in-app sheet viewer |
 | 4 | Analytics & budgets | dashboard KPIs, monthly/weekly trends, category & essential split, budget screen + 80%/over alerts |
