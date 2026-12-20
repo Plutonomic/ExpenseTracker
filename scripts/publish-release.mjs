@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
-// Publish the signed release APK to the binaries-only releases repo.
+// Publish the signed release APK and app bundle (AAB) to the binaries-only releases repo.
 // Usage: npm run release:publish -- "notes markdown"   (needs GH_TOKEN, see docs/RELEASE.md)
 import { execSync } from 'node:child_process';
 const T = process.env.GH_TOKEN ?? execSync('git credential fill', { input: 'protocol=https\nhost=github.com\npath=Plutonomic/ExpenseTracker.git\nusername=Plutonomic\n\n' }).toString().match(/^password=(.*)$/m)?.[1];
 if (!T) throw new Error('No GitHub token');
 const V = JSON.parse(readFileSync('package.json', 'utf8')).version;
-const files = { [`ExpenseTracker-${V}.apk`]: 'android/app/build/outputs/apk/release/app-release.apk' };
+const files = { [`ExpenseTracker-${V}.apk`]: 'android/app/build/outputs/apk/release/app-release.apk', [`ExpenseTracker-${V}.aab`]: 'android/app/build/outputs/bundle/release/app-release.aab' };
 const H = { Authorization: `Bearer ${T}`, Accept: 'application/vnd.github+json', 'User-Agent': 'release-script' };
 const api = async (m, p, b) => {
   const r = await fetch(`https://api.github.com${p}`, { method: m, headers: { ...H, 'Content-Type': 'application/json' }, body: b && JSON.stringify(b) });
@@ -50,7 +50,7 @@ console.log(rel.html_url);
   const branch = execSync('git rev-parse --abbrev-ref HEAD').toString().trim();
   const mrel = await api('POST', `/repos/${MAIN}/releases`, { tag_name: `v${V}`, target_commitish: branch, name: `Expense Tracker ${V}`, body: notes, make_latest: 'true' });
   for (const [name, path] of Object.entries(files)) {
-    const r = await fetch(`https://uploads.github.com/repos/${MAIN}/releases/${mrel.id}/assets?name=${name}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/vnd.android.package-archive' }, body: readFileSync(path) });
+    const r = await fetch(`https://uploads.github.com/repos/${MAIN}/releases/${mrel.id}/assets?name=${name}`, { method: 'POST', headers: { ...H, 'Content-Type': name.endsWith('.apk') ? 'application/vnd.android.package-archive' : 'application/octet-stream' }, body: readFileSync(path) });
     if (!r.ok) throw new Error(`upload ${name} to ${MAIN}: ${r.status} ${await r.text()}`);
   }
   console.log(mrel.html_url);

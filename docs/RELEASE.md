@@ -18,9 +18,9 @@ The app checks that repo for updates (Settings → App updates).
 1. Bump `version` in `package.json` (`1.2.3` becomes versionCode 10203 automatically).
    Every update must have a higher version, or phones will refuse to install it over the old one.
 2. `npm test && npm run e2e`
-3. `npm run apk:release` (builds the signed APK; an AAB bundle is also built locally for a future Play Store listing, but not published)
+3. `npm run apk:release` (builds the signed APK and the AAB app bundle)
 4. `npm run release:publish -- "## What's new\n- ..."`
-   Creates tag `vX.Y.Z` with `ExpenseTracker-X.Y.Z.apk` in both the releases repo (which the app checks) and this repo (push the branch first).
+   Creates tag `vX.Y.Z` with `ExpenseTracker-X.Y.Z.apk` and `.aab` (app bundle) in both the releases repo (which the app checks) and this repo (push the branch first).
    Uses the Plutonomic GitHub sign-in saved in git (or `GH_TOKEN`).
 5. Phones running the app see a "Version X.Y.Z is available" banner at their next check.
 

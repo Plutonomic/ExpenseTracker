@@ -12,6 +12,10 @@
   --neg: #ff6b6b;
   --radius: 14px;
   --nav-h: 64px;
+  /* Status bar height: Capacitor's injected value, else the browser's env() */
+  --top-inset: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --bottom-inset: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --scrim: 15, 17, 21;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 16px;
   -webkit-tap-highlight-color: transparent;
@@ -20,6 +24,7 @@
   :root {
     --bg: #f4f5f7; --surface: #fff; --surface-2: #eef0f3; --line: #e2e5ea;
     --fg: #1b1d21; --muted: #5f6368; --pos: #12935b; --neg: #d93939;
+    --scrim: 255, 255, 255;
   }
 }
 
@@ -30,8 +35,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .shell {
   max-width: 640px; margin: 0 auto;
-  padding: env(safe-area-inset-top) 12px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom));
+  padding: var(--top-inset) 12px calc(var(--nav-h) + 24px + var(--bottom-inset));
 }
+/* Gradient behind the status bar so scrolled content never runs into the clock/icons.
+   Dark theme: dark band; light theme: white band. Solid under the bar, fading below it. */
+body::before {
+  content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 40; pointer-events: none;
+  height: calc(var(--top-inset) + 28px);
+  background: linear-gradient(to bottom,
+    rgba(var(--scrim), 1) 0,
+    rgba(var(--scrim), 1) var(--top-inset),
+    rgba(var(--scrim), .85) calc(var(--top-inset) + 8px),
+    rgba(var(--scrim), 0) 100%);
+}
+.shell { padding-top: calc(var(--top-inset) + 8px); }
 .splash { display: grid; place-items: center; min-height: 80vh; color: var(--muted); }
 .page { display: flex; flex-direction: column; gap: 12px; }
 .pad { padding: 0 4px; }
@@ -41,7 +58,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .neg { color: var(--neg); }
 
 /* header */
-.top { display: flex; align-items: center; gap: 8px; padding: 14px 4px 4px; position: sticky; top: 0; background: var(--bg); z-index: 5; }
+.top { display: flex; align-items: center; gap: 8px; padding: 14px 4px 4px; position: sticky; top: var(--top-inset); background: var(--bg); z-index: 41; }
 .top h1 { font-size: 1.35rem; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .icon-btn { background: none; border: 0; font-size: 1.4rem; padding: 4px 8px; min-width: 44px; min-height: 44px; }
 
@@ -142,7 +159,7 @@ details.more[open] { display: flex; flex-direction: column; gap: 12px; }
 .bottom-nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
   display: flex; justify-content: space-around; align-items: center;
-  height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+  height: calc(var(--nav-h) + var(--bottom-inset)); padding-bottom: var(--bottom-inset);
   background: var(--surface); border-top: 1px solid var(--line);
 }
 .bottom-nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 56px; color: var(--muted); font-size: .7rem; }
@@ -156,7 +173,7 @@ details.more[open] { display: flex; flex-direction: column; gap: 12px; }
 
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom)); z-index: 20;
+  bottom: calc(var(--nav-h) + 20px + var(--bottom-inset)); z-index: 20;
   background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; max-width: 90vw; font-size: .9rem;
 }
 

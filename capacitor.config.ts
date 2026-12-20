@@ -5,6 +5,10 @@ const config: CapacitorConfig = {
   appName: 'Expense Tracker',
   webDir: 'dist',
   android: { allowMixedContent: false },
+  plugins: {
+    // Edge-to-edge: expose exact status/nav bar heights as --safe-area-inset-* CSS vars
+    SystemBars: { insetsHandling: 'css', initialViewportFitValueHint: 'cover', style: 'DEFAULT' },
+  },
 };
 
 export default config;
