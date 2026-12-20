@@ -155,3 +155,16 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# App
+dist/
+android/app/release/
+*.keystore
+*.jks
+.clasp.json
+apps-script/.secrets*
+
+# release signing (never commit)
+android/keystore.properties
+*.jks
+*.keystore
