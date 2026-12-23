@@ -16,11 +16,22 @@ export const SHEET = {
   lists: 'Lists',
 } as const;
 
-/** Transactions sheet: one row per transaction. This is the restorable data. */
+/**
+ * Transactions sheet: one row per transaction. This is the restorable data.
+ * No ID column: re-import matches rows by date, type, amount, description and
+ * account instead. "Refund Of" holds a readable label of the original purchase.
+ */
 export const TXN_COLS = [
-  'ID', 'Date', 'Type', 'Description', 'Category', 'Source', 'Amount', 'Account', 'To Account',
+  'Date', 'Type', 'Description', 'Category', 'Source', 'Amount', 'Account', 'To Account',
   'Owner', 'To Owner', 'Payment Method', 'Reference', 'Notes', 'Refund Of', 'Loan',
 ] as const;
+
+/** Older exports had an ID column first; still read it when present. */
+export const LEGACY_ID_COL = 'ID';
+
+/** Readable label for an expense, used in the "Refund Of" column. */
+export const refundLabel = (t: { date: string; description: string; category?: string; amount: number }) =>
+  `${t.date} · ${(t.description || t.category || '').trim()} · ${(t.amount / 100).toFixed(2)}`;
 
 export const ACCOUNT_COLS = [
   'Name', 'Type', 'Institution', 'Holder', 'Default Owner', 'Status', 'Balance',

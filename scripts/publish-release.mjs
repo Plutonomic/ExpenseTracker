@@ -44,8 +44,11 @@ for (const [name, path] of Object.entries(files)) {
 }
 console.log(rel.html_url);
 
-// Same release on the main (source) repo, tagged on the current branch.
-{
+// Same release on the main (source) repo, tagged on the current branch, but only once
+// that commit is on GitHub (code is pushed by hand; a release cannot tag unpushed code).
+const pushed = execSync('git branch -r --contains HEAD').toString().trim() !== '';
+if (!pushed) console.log('Main repo release skipped: push this branch first, then re-run to add it there.');
+else {
   const MAIN = 'Plutonomic/ExpenseTracker';
   const branch = execSync('git rev-parse --abbrev-ref HEAD').toString().trim();
   const mrel = await api('POST', `/repos/${MAIN}/releases`, { tag_name: `v${V}`, target_commitish: branch, name: `Expense Tracker ${V}`, body: notes, make_latest: 'true' });

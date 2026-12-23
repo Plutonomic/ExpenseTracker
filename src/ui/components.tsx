@@ -104,6 +104,8 @@ const NAV: [string, string, string][] = [
 export function BottomNav() {
   const { path } = useLocation();
   const active = (p: string) => (p === '/' ? path === '/' : path.startsWith(p));
+  // The add/edit form is a full-screen task: no tab bar (it would float over the form and keyboard).
+  if (path === '/add' || path.startsWith('/txn/')) return null;
   return (
     <nav class="bottom-nav">
       {NAV.map(([href, label, icon]) => (

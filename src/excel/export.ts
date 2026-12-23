@@ -6,7 +6,7 @@ import type { Repo } from '../db/repo';
 import type { Account, Owner, Txn } from '../db/types';
 import { fromPaise } from '../lib/money';
 import { ACCOUNT_TYPE_LABEL, TXN_LABEL, OWNER_KIND_LABEL } from '../lib/format';
-import { ACCOUNT_COLS, CATEGORY_COLS, DATE_FORMAT, LIST_COLS, MONEY_FORMAT, OWNER_COLS, SHEET, TXN_COLS } from './layout';
+import { ACCOUNT_COLS, CATEGORY_COLS, DATE_FORMAT, LIST_COLS, MONEY_FORMAT, OWNER_COLS, SHEET, TXN_COLS, refundLabel } from './layout';
 
 export type Value = string | number | boolean | Date | null;
 export interface ExportCell { value: Value; kind?: 'money' | 'date' | 'pct' }
@@ -44,8 +44,8 @@ export async function buildSheets(repo: Repo, opts: ExportOptions = {}): Promise
   // ---- Transactions (restorable)
   sheets.push({
     name: SHEET.transactions, header: [...TXN_COLS],
-    widths: [10, 12, 14, 28, 18, 14, 12, 18, 18, 16, 16, 14, 14, 24, 10, 6],
-    rows: txns.map(t => txnRow(t, aName, oName)),
+    widths: [12, 14, 28, 18, 14, 12, 18, 18, 16, 16, 14, 14, 24, 30, 6],
+    rows: txns.map(t => txnRow(t, aName, oName, id => all.find(x => x.id === id))),
   });
 
   // ---- Expenses / Income (friendly)
@@ -153,17 +153,19 @@ export async function buildSheets(repo: Repo, opts: ExportOptions = {}): Promise
   return sheets;
 }
 
-function txnRow(t: Txn, aName: (id?: string) => string, oName: (id?: string) => string): ExportCell[] {
+function txnRow(t: Txn, aName: (id?: string) => string, oName: (id?: string) => string, byId: (id: string) => Txn | undefined): ExportCell[] {
   let account = t.accountId, toAccount: string | undefined, owner = t.ownerId, toOwner: string | undefined;
   if (t.type === 'transfer') { account = t.fromAccountId; toAccount = t.toAccountId; }
   if (t.type === 'reallocation') { owner = t.fromOwnerId; toOwner = t.toOwnerId; }
   return [
-    text(t.id), date(t.date), text(TXN_LABEL[t.type]), text(t.description), text(t.category),
+    date(t.date), text(TXN_LABEL[t.type]), text(t.description), text(t.category),
     text(t.type === 'income' ? t.source : ''), money(t.amount), text(aName(account)), text(aName(toAccount)),
     text(oName(owner)), text(oName(toOwner)), text(t.paymentMethod), text(t.reference), text(t.notes),
-    text(t.type === 'refund' ? t.refundOf : ''), text(t.type === 'reallocation' ? (t.isLoan ? 'Yes' : 'No') : ''),
+    text(t.type === 'refund' ? refundOfLabel(byId(t.refundOf)) : ''), text(t.type === 'reallocation' ? (t.isLoan ? 'Yes' : 'No') : ''),
   ];
 }
+
+const refundOfLabel = (o?: Txn) => (o && o.type === 'expense' ? refundLabel(o) : '');
 
 /** Render sheets to an .xlsx file (library loaded only when exporting). */
 export async function toXlsx(sheets: ExportSheet[]): Promise<Blob> {

@@ -189,6 +189,11 @@ try {
   await expectText('Over budget');
   await expectText('₹100 over');
   await shot('10-budgets');
+  // tapping a budget opens its entries for that month
+  await page.locator('.card.tappable', { hasText: 'Shopping' }).first().click();
+  await page.waitForURL(u => u.pathname === '/txns' && u.searchParams.get('category') === 'Shopping');
+  await expectText('Shirt');
+  await expectText('Shopping ·', '.top');
   await page.goto(BASE);
   await expectText('1 over budget');
 
@@ -211,6 +216,33 @@ try {
   await page.waitForURL(u => u.pathname === '/business');
   await expectText('₹5,750'); // Shop GPay 5,000 earlier today + 750 cash
   await shot('12-business');
+
+  console.log('Description suggestions');
+  await page.goto(`${BASE}/add`);
+  await field('Description').locator('input').fill('Sh');
+  await shot('17-suggestions');
+  await page.locator('.suggest-list li', { hasText: 'Shirt' }).first().click();
+  const descVal = await field('Description').locator('input').inputValue();
+  if (descVal === 'Shirt' && !(await page.locator('.suggest-list').count())) console.log('  ✓ suggestion picked and list closed');
+  else { failures++; console.log('  ✗ suggestion list: value=' + descVal); }
+
+  console.log('Themes');
+  await page.goto(`${BASE}/settings`);
+  await page.getByRole('radio', { name: 'Light', exact: true }).click();
+  await page.getByRole('radio', { name: 'Green' }).click();
+  const theme = await page.evaluate(() => [document.documentElement.dataset.mode, document.documentElement.dataset.accent].join('/'));
+  if (theme === 'light/green') console.log('  ✓ theme applied'); else { failures++; console.log('  ✗ theme: ' + theme); }
+  await page.reload();
+  await shot('15-theme-light-green');
+  const kept = await page.evaluate(() => document.documentElement.dataset.accent);
+  if (kept === 'green') console.log('  ✓ theme kept after reload'); else { failures++; console.log('  ✗ theme not kept: ' + kept); }
+  await page.getByRole('radio', { name: 'Black (OLED)' }).click();
+  await page.getByRole('radio', { name: 'Purple' }).click();
+  await page.goto(BASE);
+  await shot('16-theme-black-purple');
+  await page.goto(`${BASE}/settings`);
+  await page.getByRole('radio', { name: 'Match phone' }).click();
+  await page.getByRole('radio', { name: 'Blue' }).click();
 
   console.log('Recurring + receipt');
   const sd = new Date(); sd.setMonth(sd.getMonth() - 2);

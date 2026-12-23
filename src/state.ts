@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { getRepo, type Repo } from './db';
 import { scheduleCardReminders } from './lib/alerts';
 import type { Account, Category, ListItem, Owner } from './db';
+import { applyTheme } from './lib/theme';
 
 /** Reference data used across screens. Reloaded after any change. */
 export const owners = signal<Owner[]>([]);
@@ -26,6 +27,7 @@ export async function init() {
   try {
     repo = await getRepo();
     const s = await repo.settings.get();
+    applyTheme(s.theme, s.accent);
     locked.value = !!s.pinHash;
     await reloadRefs();
     ready.value = true;
@@ -49,12 +51,34 @@ async function reloadRefs() {
 }
 
 /** Post due recurring entries and make the weekly backup. Failures are reported, never fatal. */
+/** After a reinstall: offer the backup Android restored. Runs before anything writes a new snapshot. */
+async function offerRestore() {
+  const { findRestorableBackup, declineRestore } = await import('./lib/cloud-backup');
+  const found = await findRestorableBackup(repo);
+  if (!found) return;
+  const when = new Date(found.createdAt).toLocaleString();
+  if (!confirm(`Restore your backup?\n\nA backup from ${when} with ${found.txns} entries was found from before the app was reinstalled.\n\nRestore it now?`)) {
+    declineRestore();
+    return;
+  }
+  await repo.restoreSnapshot(found.snapshot);
+  const s = await repo.settings.get();
+  applyTheme(s.theme, s.accent);
+  await changed();
+  toast(`Restored ${found.txns} entries`);
+}
+
 async function startupTasks() {
+  try { await offerRestore(); } catch (e) { toast(`Could not restore backup: ${(e as Error).message}`); }
   try {
     const { posted, failed } = await repo.recurring.runDue();
     if (posted.length) { await changed(); toast(`Added ${posted.length} recurring ${posted.length === 1 ? 'entry' : 'entries'}`); }
     if (failed.length) toast(`Recurring "${failed[0].name}" could not post: ${failed[0].error}`);
   } catch (e) { toast(`Recurring entries: ${(e as Error).message}`); }
+  try {
+    const { snapshotIfDue } = await import('./lib/cloud-backup');
+    await snapshotIfDue(repo);
+  } catch { /* storage full or unavailable: try again next time */ }
   try {
     const { autoBackupIfDue } = await import('./lib/backup');
     const where = await autoBackupIfDue(repo);
@@ -70,7 +94,14 @@ async function startupTasks() {
 /** Lock again after the app has been in the background for this long. */
 const RELOCK_MS = 60_000;
 let hiddenAt = 0;
-export function onAppHidden() { hiddenAt = Date.now(); }
+export function onAppHidden() {
+  hiddenAt = Date.now();
+  // Keep the daily backup current with what was entered today.
+  if (repo && dirtySinceSnapshot) {
+    dirtySinceSnapshot = false;
+    void import('./lib/cloud-backup').then(m => m.snapshotIfDue(repo, true)).catch(() => { dirtySinceSnapshot = true; });
+  }
+}
 export async function onAppVisible() {
   if (!repo || !hiddenAt) return;
   const away = Date.now() - hiddenAt;
@@ -80,7 +111,11 @@ export async function onAppVisible() {
 }
 
 /** Call after any write. */
+/** Set by any edit; the next trip to the background refreshes the backup snapshot. */
+let dirtySinceSnapshot = false;
+
 export async function changed() {
+  dirtySinceSnapshot = true;
   await reloadRefs();
   dataVersion.value++;
   void scheduleCardReminders(repo).catch(() => {});

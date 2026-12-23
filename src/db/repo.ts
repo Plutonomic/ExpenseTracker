@@ -1,4 +1,4 @@
-import type { DB } from './schema';
+import { DB_VERSION, type DB, type TrackerDB } from './schema';
 import { DEFAULT_SETTINGS, colorFor } from './seed';
 import {
   ValidationError, accountsOf, addDays, check, legsFor, ownersOf, reportEffect, validateShape,
@@ -783,7 +783,66 @@ export function createRepo(db: DB) {
     count: () => db.count('receipts'),
   };
 
-  return { owners, accounts, txns, reports, reconcile, categories, lists, budgets, settings, recurring, receipts, clearEntries };
+  // ================================================================ full snapshot (backup / restore)
+  /** Everything except receipt photos, as plain JSON-safe data. */
+  async function snapshot(): Promise<Snapshot> {
+    const data = {} as Snapshot['data'];
+    const tx = db.transaction(SNAPSHOT_STORES, 'readonly');
+    for (const name of SNAPSHOT_STORES) (data as Record<string, unknown[]>)[name] = await tx.objectStore(name).getAll();
+    await tx.done;
+    return { format: SNAPSHOT_FORMAT, schema: db.version, createdAt: Date.now(), data };
+  }
+
+  /**
+   * Replace all data with a snapshot, in one transaction: either everything is
+   * restored or nothing changes. Receipt photos of entries that still exist are kept.
+   */
+  async function restoreSnapshot(snap: unknown): Promise<{ txns: number }> {
+    const s = parseSnapshot(snap);
+    const ids = new Set(s.data.transactions.map(t => t.id));
+    const tx = db.transaction([...SNAPSHOT_STORES, 'receipts' as const], 'readwrite');
+    for (const name of SNAPSHOT_STORES) {
+      const store = tx.objectStore(name);
+      await store.clear();
+      for (const row of (s.data as Record<string, unknown[]>)[name] ?? []) await (store as unknown as { put(v: unknown): Promise<unknown> }).put(row);
+    }
+    const receiptStore = tx.objectStore('receipts');
+    for (const key of await receiptStore.getAllKeys()) if (!ids.has(key)) await receiptStore.delete(key);
+    await tx.done;
+    return { txns: ids.size };
+  }
+
+  return { owners, accounts, txns, reports, reconcile, categories, lists, budgets, settings, recurring, receipts, clearEntries, snapshot, restoreSnapshot };
 }
 
 export type Repo = ReturnType<typeof createRepo>;
+
+// ---------------------------------------------------------------- snapshot format
+
+export const SNAPSHOT_FORMAT = 'expense-tracker-snapshot';
+const SNAPSHOT_STORES = [
+  'owners', 'accounts', 'transactions', 'legs', 'categories', 'lists',
+  'budgets', 'reconciliations', 'settings', 'recurring',
+] as const;
+
+export interface Snapshot {
+  format: typeof SNAPSHOT_FORMAT;
+  /** Database schema version the data was taken from. */
+  schema: number;
+  createdAt: number;
+  data: { [K in (typeof SNAPSHOT_STORES)[number]]: TrackerDB[K]['value'][] };
+}
+
+/** Validate an untrusted snapshot (from a file or the backup folder). */
+export function parseSnapshot(raw: unknown): Snapshot {
+  const s = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Partial<Snapshot> | null;
+  if (!s || s.format !== SNAPSHOT_FORMAT || typeof s.data !== 'object' || !s.data) throw new Error('Not an Expense Tracker backup file');
+  if (typeof s.schema !== 'number' || s.schema > DB_VERSION) throw new Error('This backup is from a newer version of the app. Update the app first.');
+  if (s.schema < DB_VERSION) throw new Error('This backup is from an older version of the app and cannot be restored directly.');
+  for (const name of SNAPSHOT_STORES) {
+    const rows = (s.data as Record<string, unknown>)[name];
+    if (rows !== undefined && !Array.isArray(rows)) throw new Error(`Backup is damaged (${name})`);
+  }
+  if (!Array.isArray(s.data.transactions) || !Array.isArray(s.data.accounts) || !Array.isArray(s.data.owners)) throw new Error('Backup is damaged');
+  return s as Snapshot;
+}

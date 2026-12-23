@@ -159,6 +159,7 @@ export function TxnForm() {
     })();
   }, [editId, query.refundOf, query.type, query.account]);
 
+  const [sugOpen, setSugOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<Awaited<ReturnType<typeof repo.txns.suggestions>>>([]);
   useEffect(() => { repo.txns.suggestions(50).then(setSuggestions); }, []);
 
@@ -200,6 +201,16 @@ export function TxnForm() {
   };
   const ownerOpts = activeOwners().map(o => ({ value: o.id, label: o.name, color: o.color }));
 
+  const pickSuggestion = (desc: string) => {
+    setSugOpen(false);
+    set({ description: desc });
+    applySuggestion(desc);
+  };
+  const q = f.description.trim().toLowerCase();
+  const matches = suggestions
+    .filter(x => x.description && (!q || x.description.toLowerCase().includes(q)) && x.description.toLowerCase() !== q)
+    .slice(0, 6);
+
   const applySuggestion = (desc: string) => {
     const s = suggestions.find(x => x.description.toLowerCase() === desc.toLowerCase());
     if (!s || f.type !== 'expense') return;
@@ -212,8 +223,16 @@ export function TxnForm() {
     });
   };
 
+  /** Leave the form: close the keyboard and any open list, then go back (or home if there is nowhere to go back to). */
+  const leave = () => {
+    setSugOpen(false);
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    if (history.length > 1) history.back(); else route('/', true);
+  };
+
   async function save() {
     if (busy) return;
+    setSugOpen(false);
     setBusy(true);
     try {
       const input = toInput(f!);
@@ -249,7 +268,7 @@ export function TxnForm() {
         const alert = await checkBudgetAlert(repo, input.ownerId, input.category, input.date);
         if (alert && !(await notifyNow(alert.title, alert.body))) toast(`${alert.title}. ${alert.body}`);
       }
-      history.back();
+      leave();
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e));
     } finally {
@@ -263,7 +282,7 @@ export function TxnForm() {
       await repo.txns.remove(original.id);
       await changed();
       toast('Deleted');
-      history.back();
+      leave();
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e));
     }
@@ -296,9 +315,26 @@ export function TxnForm() {
 
         {(f.type === 'expense' || f.type === 'income') && (
           <Field label="Description">
-            <input class="input" list="desc-suggestions" value={f.description}
-              onInput={e => set({ description: val(e) })} onChange={e => applySuggestion(val(e))} />
-            <datalist id="desc-suggestions">{suggestions.map(s => <option value={s.description} />)}</datalist>
+            <div class="suggest">
+              <input class="input" value={f.description} autoComplete="off" role="combobox"
+                aria-expanded={sugOpen && matches.length > 0} aria-controls="desc-suggestions"
+                onInput={e => { set({ description: val(e) }); setSugOpen(true); }}
+                onFocus={() => setSugOpen(true)}
+                onBlur={() => setSugOpen(false)}
+                onKeyDown={e => { if (e.key === 'Escape') setSugOpen(false); }} />
+              {sugOpen && matches.length > 0 && (
+                <ul class="suggest-list" id="desc-suggestions" role="listbox">
+                  {matches.map(m => (
+                    <li role="option" aria-selected={false}
+                      // mousedown, not click: fires before the input blurs and closes the list
+                      onMouseDown={e => { e.preventDefault(); pickSuggestion(m.description); }}>
+                      <span>{m.description}</span>
+                      {m.category && <span class="muted small">{m.category}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </Field>
         )}
 

@@ -1,12 +1,12 @@
 /**
  * Turn raw sheet cells into import-ready records. Pure: no database access.
  * Handles two formats:
- *  - "app":    a workbook exported by this app (has a Transactions sheet with IDs)
+ *  - "app":    a workbook exported by this app (has a Transactions sheet)
  *  - "legacy": the original "Expense tracker.xlsx" spreadsheet
  */
 import { toPaise } from '../lib/money';
 import type { AccountType, CategoryScope, CategoryType, ISODate, OwnerKind, TxnType } from '../db/types';
-import { ACCOUNT_COLS, CATEGORY_COLS, LEGACY, LIST_COLS, OWNER_COLS, SHEET, TXN_COLS } from './layout';
+import { ACCOUNT_COLS, CATEGORY_COLS, LEGACY, LEGACY_ID_COL, LIST_COLS, OWNER_COLS, SHEET, TXN_COLS } from './layout';
 
 export type Cell = string | number | boolean | Date | null;
 export interface RawSheet { sheet: string; data: Cell[][] }
@@ -106,7 +106,7 @@ const sheetByName = (sheets: RawSheet[], name: string) =>
 
 export function parseWorkbook(sheets: RawSheet[]): ParsedWorkbook {
   const txns = sheetByName(sheets, SHEET.transactions);
-  if (txns && findHeader(txns, ['ID', 'Type', 'Amount'])) return parseApp(sheets);
+  if (txns && findHeader(txns, ['Date', 'Type', 'Amount'])) return parseApp(sheets);
   if (sheetByName(sheets, LEGACY.expenses)) return parseLegacy(sheets);
   throw new Error(`Not a recognised workbook. Expected a "${SHEET.transactions}" sheet (exported by this app) or an "${LEGACY.expenses}" sheet.`);
 }
@@ -261,7 +261,7 @@ function parseApp(sheets: RawSheet[]): AppWorkbook {
     if (str(r.Name)) out.lists.push({ list, name: str(r.Name) });
   }
 
-  for (const r of table(sheetByName(sheets, SHEET.transactions), TXN_COLS)) {
+  for (const r of table(sheetByName(sheets, SHEET.transactions), [...TXN_COLS, LEGACY_ID_COL] as const)) {
     const where = `${SHEET.transactions} row ${r._row}`;
     const type = TYPE_BY_LABEL[norm(str(r.Type))];
     const date = toISODate(r.Date);
@@ -270,7 +270,7 @@ function parseApp(sheets: RawSheet[]): AppWorkbook {
     if (!date) { issues.push(`${where}: invalid date (skipped)`); continue; }
     if (!Number.isFinite(amount) || amount === 0) { issues.push(`${where}: invalid amount (skipped)`); continue; }
     out.txns.push({
-      id: str(r.ID), date, type, amount, row: r._row,
+      id: str(r[LEGACY_ID_COL]), date, type, amount, row: r._row,
       description: str(r.Description), category: str(r.Category), source: str(r.Source),
       account: str(r.Account), toAccount: str(r['To Account']), owner: str(r.Owner), toOwner: str(r['To Owner']),
       paymentMethod: str(r['Payment Method']), reference: str(r.Reference), notes: str(r.Notes),

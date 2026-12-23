@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0f1115" />
+    <script>
+      // Apply the saved theme before first paint (full logic: src/lib/theme.ts)
+      try {
+        var t = JSON.parse(localStorage.getItem('et-theme') || '{}'), m = t.mode || 'system';
+        if (m === 'system') m = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.dataset.mode = m;
+        document.documentElement.dataset.accent = t.accent || 'blue';
+      } catch (e) {}
+    </script>
     <title>Expense Tracker</title>
   </head>
   <body>

@@ -12,8 +12,10 @@ export function Txns() {
     ...(query.account ? { accountId: query.account } : {}),
     ...(query.owner ? { ownerId: query.owner } : {}),
     ...(query.category ? { category: query.category } : {}),
+    ...(query.from ? { from: query.from } : {}),
+    ...(query.to ? { to: query.to } : {}),
   }));
-  const [open, setOpen] = useState(!!(query.account || query.owner || query.category));
+  const [open, setOpen] = useState(!!(query.account || query.owner || query.category || query.from));
   const set = (p: Partial<TxnFilter>) => setF(cur => {
     const next = { ...cur, ...p } as Record<string, unknown>;
     for (const k of Object.keys(next)) if (next[k] === '' || next[k] === undefined) delete next[k];
@@ -32,7 +34,7 @@ export function Txns() {
 
   return (
     <div class="page">
-      <Header title="Activity" action={
+      <Header title={query.title || 'Activity'} back={!!query.title} action={
         <button class={`btn small ${active ? 'primary' : ''}`} onClick={() => setOpen(!open)}>Filter{active ? ` (${active})` : ''}</button>
       } />
       <input class="input search" type="search" placeholder="Search description, notes, reference"

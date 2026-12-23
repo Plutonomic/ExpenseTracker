@@ -157,7 +157,8 @@ export interface Receipt {
 export interface Settings {
   highValueThreshold: Paise;
   nearLimitPct: number;
-  theme: 'system' | 'dark' | 'light';
+  theme: 'system' | 'dark' | 'light' | 'black';
+  accent: 'blue' | 'green' | 'purple' | 'orange' | 'rose' | 'teal';
   lockEnabled: boolean;
   lastBackupAt: number | null;
   /** Budget alerts already shown: "owner|category|YYYY-MM|level". */
@@ -173,6 +174,8 @@ export interface Settings {
   dailyReminderTime: string | null;
   /** Save an Excel backup automatically every 7 days (Android). */
   autoBackup: boolean;
+  /** Daily snapshot in app storage, copied to Google Drive by Android Auto Backup. */
+  dailySnapshot: boolean;
   /** How often to look for a new app version. */
   updateCheck: 'off' | 'daily' | 'weekly';
   lastUpdateCheck: number | null;

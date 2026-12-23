@@ -90,31 +90,44 @@ describe('export → import round trip', () => {
     expect(await snapshot(src)).toEqual(before);
   });
 
-  it('applies edits made in Excel, matched by ID', async () => {
+  it('has no ID column; an edited row comes back as a new entry, the original is kept', async () => {
     const sheets = await exportFile(src);
     const tx = sheets.find(s => s.sheet === SHEET.transactions)!.data;
     const hdr = tx[0] as string[];
+    expect(hdr).not.toContain('ID');
     const salary = tx.find(r => r[hdr.indexOf('Description')] === 'Salary, Dec')!;
     salary[hdr.indexOf('Amount')] = 26000;
-    salary[hdr.indexOf('Notes')] = 'with bonus';
     const res = await importWorkbook(src, parseWorkbook(sheets));
-    expect(res).toMatchObject({ updated: 1, added: 0, failed: [] });
-    expect((await src.reports.summary({ ownerId: OWNER.me })).income).toBe(26_000_00);
+    expect(res).toMatchObject({ added: 1, updated: 0, failed: [] });
+  });
+
+  it('still applies edits from older exports that had an ID column', async () => {
+    const t = (await src.txns.list()).find(x => x.description === 'Salary, Dec')!;
+    const sheets = await exportFile(src);
+    const tx = sheets.find(s => s.sheet === SHEET.transactions)!.data;
+    const hdr = tx[0] as string[];
+    for (const row of tx) row.unshift(row === tx[0] ? 'ID' : null);
+    const salary = tx.find(r => r[hdr.indexOf('Description')] === 'Salary, Dec')!;
+    salary[0] = t.id;
+    salary[hdr.indexOf('Amount')] = 26000;
+    const res = await importWorkbook(src, parseWorkbook(sheets));
+    expect(res).toMatchObject({ updated: 1, failed: [] });
+    expect((await src.txns.get(t.id))!.amount).toBe(26_000_00);
   });
 
   it('writes a CSV with quoting', async () => {
     const [tx] = await buildSheets(src);
     const csv = toCsv(tx);
-    expect(csv.split('\r\n')[0]).toMatch(/^ID,Date,Type/);
+    expect(csv.split('\r\n')[0]).toMatch(/^Date,Type,Description/);
     expect(csv).toContain('"Shoes ""sale"""');
     expect(csv).toContain('"Salary, Dec"');
   });
 
   it('respects date range and owner scope', async () => {
     const [tx] = await buildSheets(src, { from: '2026-12-04', to: '2026-12-06' });
-    expect(tx.rows.map(r => r[2].value)).toEqual(['Expense', 'Refund']);
+    expect(tx.rows.map(r => r[1].value)).toEqual(['Expense', 'Refund']);
     const [biz] = await buildSheets(src, { ownerId: OWNER.business });
-    expect(biz.rows.map(r => r[2].value)).toEqual(['Income', 'Owner move']);
+    expect(biz.rows.map(r => r[1].value)).toEqual(['Income', 'Owner move']);
   });
 });
 

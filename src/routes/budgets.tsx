@@ -1,9 +1,10 @@
 import { useState } from 'preact/hooks';
+import { useLocation } from 'preact-iso';
 import { OWNER } from '../db';
 import { categories, changed, toast, useData, useRepo } from '../state';
 import { budgetLevel } from '../db';
 import { formatINR, fromPaise, toPaise } from '../lib/money';
-import { todayISO } from '../lib/format';
+import { monthEnd, monthLabel, monthStart, todayISO } from '../lib/format';
 import { Card, Empty, Header } from '../ui/components';
 import { BudgetBar } from '../ui/charts';
 import { MonthNav, OwnerChips } from '../ui/month-nav';
@@ -14,6 +15,11 @@ export function Budgets() {
   const [month, setMonth] = useState(todayISO().slice(0, 7));
   const report = useData(r => r.reports.budgetStatus(ownerId, month), [ownerId, month]);
   const near = useData(r => r.settings.get().then(s => s.nearLimitPct));
+  const { route } = useLocation();
+  /** Open the entries behind a budget: that category, owner and month. */
+  const openRecords = (category: string) => route(`/txns?${new URLSearchParams({
+    category, owner: ownerId, from: monthStart(month), to: monthEnd(month), title: `${category} · ${monthLabel(month)}`,
+  })}`);
 
   async function edit(category: string, current = 0) {
     const known = categories.value.find(c => c.name.toLowerCase() === category.toLowerCase());
@@ -45,8 +51,8 @@ export function Budgets() {
 
       {report && !report.rows.length && <Empty>No budgets yet. Set one below from a category you spend on, or from More → Categories.</Empty>}
       {report?.rows.map(r => (
-        <Card>
-          <div class="row-between"><b>{r.category}</b><button class="btn small" onClick={() => edit(r.category, r.budget)}>Edit</button></div>
+        <Card onClick={() => openRecords(r.category)}>
+          <div class="row-between"><b>{r.category} <span class="muted small">›</span></b><button class="btn small" onClick={e => { e.stopPropagation(); edit(r.category, r.budget); }}>Edit</button></div>
           <BudgetBar spent={r.spent} budget={r.budget} status={r.status}>
             <span class="muted small">{r.remaining >= 0 ? `${formatINR(r.remaining)} left` : `${formatINR(-r.remaining)} over`}</span>
           </BudgetBar>
@@ -59,7 +65,7 @@ export function Budgets() {
           <div class="card list">
             {report.unbudgeted.map(u => (
               <div class="txn">
-                <span class="txn-main"><span class="txn-title">{u.category}</span><span class="txn-sub">{formatINR(u.spent)} this month</span></span>
+                <span class="txn-main tappable" role="link" onClick={() => openRecords(u.category)}><span class="txn-title">{u.category}</span><span class="txn-sub">{formatINR(u.spent)} this month</span></span>
                 <button class="btn small" onClick={() => edit(u.category)}>Set budget</button>
               </div>
             ))}

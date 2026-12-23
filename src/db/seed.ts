@@ -54,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   highValueThreshold: 5000_00,
   nearLimitPct: 0.8,
   theme: 'system',
+  accent: 'blue',
   lockEnabled: false,
   lastBackupAt: null,
   budgetAlerts: [],
@@ -63,6 +64,7 @@ export const DEFAULT_SETTINGS: Settings = {
   biometricUnlock: false,
   dailyReminderTime: null,
   autoBackup: true,
+  dailySnapshot: true,
   updateCheck: 'weekly',
   lastUpdateCheck: null,
 };

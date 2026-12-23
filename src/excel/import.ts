@@ -1,13 +1,15 @@
 /**
  * Apply a parsed workbook to the database. Safe to run repeatedly:
  *  - legacy rows already present (same type, date, amount, description, account) are skipped
- *  - app-export rows are matched by ID: unchanged → skipped, changed → updated, new → added
+ *  - app-export rows with an ID (older exports) are matched by ID: unchanged → skipped, changed → updated, new → added
+ *  - app-export rows without an ID are matched like legacy rows (same content → skipped)
  * Rows deleted in Excel are NOT deleted in the app (never destroy data on import).
  */
 import type { Repo } from '../db/repo';
 import { OWNER, V1_ACCOUNT_MAP } from '../db/seed';
 import type { Account, AccountType, Owner, Txn, TxnInput } from '../db/types';
 import { accountsOf } from '../db/ledger';
+import { refundLabel } from './layout';
 import type { AppTxnRow, AppWorkbook, LegacyWorkbook, ParsedWorkbook } from './parse';
 
 export interface ImportResult {
@@ -180,12 +182,33 @@ async function importApp(repo: Repo, wb: AppWorkbook): Promise<ImportResult> {
     if (changed) await repo.accounts.update(existing.id, patch);
   }
 
+  // Content multiset of what is stored, for rows that carry no ID.
+  const existing = new Map<string, number>();
+  for (const t of await repo.txns.list()) {
+    const k = dedupeKey({ ...t, accounts: accountsOf(t) });
+    existing.set(k, (existing.get(k) ?? 0) + 1);
+  }
+
   // Expenses before refunds, so refunds can link to them.
   const rows = [...wb.txns].sort((a, b) => Number(a.type === 'refund') - Number(b.type === 'refund'));
   for (const r of rows) {
     try {
+      if (r.type === 'refund') r.refundOf = await resolveRefundOf(repo, r.refundOf);
       const input = await toInput(r, L);
-      const current = r.id ? await repo.txns.get(r.id) : undefined;
+      if (!r.id) {
+        // A refund with no account goes back to the purchase's account; match on that.
+        if (input.type === 'refund' && !input.accountId) {
+          const orig = await repo.txns.get(input.refundOf);
+          if (orig?.type === 'expense') input.accountId = orig.accountId;
+        }
+        const k = dedupeKey({ ...(input as unknown as Txn), accounts: accountsOf(input as unknown as Txn) });
+        const n = existing.get(k) ?? 0;
+        if (n > 0) { existing.set(k, n - 1); res.skipped++; continue; }
+        await repo.txns.add(input);
+        res.added++;
+        continue;
+      }
+      const current = await repo.txns.get(r.id);
       if (!current) {
         await repo.txns.add(input, r.id ? { id: r.id } : {});
         res.added++;
@@ -200,6 +223,16 @@ async function importApp(repo: Repo, wb: AppWorkbook): Promise<ImportResult> {
     }
   }
   return res;
+}
+
+/** "Refund Of" is an ID (older exports) or a readable label of the original expense. */
+async function resolveRefundOf(repo: Repo, ref: string): Promise<string> {
+  if (!ref) throw new Error('Refund Of is empty: which purchase was refunded?');
+  if (await repo.txns.get(ref)) return ref;
+  const want = norm(ref);
+  const hit = (await repo.txns.list()).find(t => t.type === 'expense' && norm(refundLabel(t)) === want);
+  if (!hit) throw new Error(`Refund Of: no purchase matching "${ref}"`);
+  return hit.id;
 }
 
 type L = Awaited<ReturnType<typeof lookups>>;
