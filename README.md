@@ -10,14 +10,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Plutonomic/ExpenseTracker-releases/releases/latest"><b>⬇ Download the latest APK</b></a>
+  <a href="https://github.com/Plutonomic/ExpenseTracker/releases/latest"><b>⬇ Download the latest APK</b></a>
 </p>
 
 ---
 
 ## Install
 
-1. On your Android phone, open the [latest release](https://github.com/Plutonomic/ExpenseTracker-releases/releases/latest) and download `ExpenseTracker-x.y.z.apk`.
+1. On your Android phone, open the [latest release](https://github.com/Plutonomic/ExpenseTracker/releases/latest) and download `ExpenseTracker-x.y.z.apk`.
 2. Open the file. Android asks once to allow installs from your browser.
 3. To update later, install a newer APK over the old one. Your data stays.
 

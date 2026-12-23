@@ -1,12 +1,12 @@
 /**
- * Update check against the public releases repo, which holds only the APK and
- * app bundle (no source). The newest GitHub release tag (vX.Y.Z) is compared
- * with this build's version.
+ * Update check against the main repo's GitHub Releases. The newest release tag
+ * (vX.Y.Z) is compared with this build's version.
  */
 import type { Repo } from '../db/repo';
 
 export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
-export const RELEASES_REPO = 'Plutonomic/ExpenseTracker-releases';
+/** Releases (APK + bundle) are published on the main repo, which must stay public for this check. */
+export const RELEASES_REPO = 'Plutonomic/ExpenseTracker';
 const API = `https://api.github.com/repos/${RELEASES_REPO}/releases/latest`;
 
 export interface UpdateInfo { version: string; notes: string; apkUrl: string; pageUrl: string }
